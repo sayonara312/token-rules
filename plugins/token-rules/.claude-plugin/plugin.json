@@ -1,7 +1,7 @@
 {
   "name": "token-rules",
   "displayName": "Token rules",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "R1 một session một kết quả, R2 Sonnet làm Opus nghĩ: nạp luật đầu session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy Opus",
   "author": {
     "name": "Trọng Phan"
