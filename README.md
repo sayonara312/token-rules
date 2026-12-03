@@ -11,8 +11,14 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 | | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | có | có | có | có |
-| Hook tự nạp luật và tự nhắc khi session đắt | có | chưa | chưa | chưa |
-| Đo tiền token từ transcript | có | chưa | chưa | chưa |
+| Hook tự nạp luật đầu session | có | có (¹) | thử nghiệm (²) | có (¹) |
+| Hook tự nhắc khi session đắt | có | có (¹) | không | app và CLI (³) |
+| Đo token từ log trên máy | có | có | không | app và CLI |
+| Quy ra tiền | có | model có giá công khai | không | không |
+
+1. Đã kiểm việc cài đặt (Codex: cả việc nhận hook); chưa kiểm hook chạy trong một session thật.
+2. Viết theo tài liệu, chưa chạy thử trong Cursor.
+3. Chỉ nhắc theo context và model. Bản IDE không ghi token nên không nhắc được.
 
 ## Cài skill (mọi công cụ)
 
@@ -54,22 +60,49 @@ foreach ($d in '.claude', '.codex', '.cursor', '.agents') {
 }
 ```
 
-## Thêm cho Claude Code: hook và checker
+## Hook cho Claude Code
 
-Cần Node 20.11 trở lên trong PATH.
+Mọi hook cần Node 20.11 trở lên trong PATH.
 
 ```bash
 claude plugin marketplace add sayonara312/token-rules
 claude plugin install token-rules@token-rules
 ```
 
-Plugin `token-rules` nạp R1/R2 đầu mỗi session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy model đắt (Opus).
+Plugin `token-rules` nạp R1/R2 đầu mỗi session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy model đắt.
 Chỉ nhắc, không chặn. Mở session mới để hook có hiệu lực. Nếu `~/.claude/CLAUDE.md` đã có sẵn R1/R2, hoặc
 `settings.json` đã đăng ký `~/.claude/hooks/token-guard.mjs`, plugin tự bỏ phần trùng.
 
 Muốn cài skill bằng plugin thay cho CLI `skills`: `claude plugin install model-selection-rule@token-rules` (chọn một trong hai cách).
 
-Hai mục dưới đây chỉ áp dụng cho Claude Code.
+## Hook cho Codex
+
+```bash
+codex plugin marketplace add sayonara312/token-rules
+codex plugin add token-rules@token-rules
+```
+
+Codex bỏ qua hook chưa được duyệt: mở `/hooks` (hoặc Settings > Hooks trong app) và trust hai hook của plugin.
+Nếu `~/.codex/AGENTS.md` đã có R1/R2 thì plugin không nạp lại.
+
+## Hook cho Antigravity
+
+```bash
+git clone https://github.com/sayonara312/token-rules
+agy plugin install ./token-rules/plugins/token-rules
+```
+
+`agy plugin validate` sẽ cảnh báo `hooks/hooks.json` không được đọc: file đó dành cho Claude Code và Codex,
+Antigravity dùng `hooks.json` ở gốc plugin. Nếu `~/.gemini/GEMINI.md`, `~/.gemini/AGENTS.md` hoặc
+`~/.gemini/config/rules/` đã có R1/R2 thì plugin không nạp lại.
+
+## Cursor
+
+Chỉ nạp luật đầu session; Cursor không cho hook chèn lời nhắc trước mỗi prompt, và log trên máy không ghi token.
+Chép `plugins/token-rules` vào `~/.cursor/plugins/local/token-rules` (chưa chạy thử). Tài liệu Cursor có ghi nhận lỗi
+mất context của `sessionStart` ở tin đầu, nên cách chắc hơn là dán nội dung
+[`rules-generic.md`](plugins/token-rules/rules-generic.md) vào `AGENTS.md` hoặc User Rules (thay hai chỗ `{{…}}`).
+Nếu đã cài plugin cho Claude Code, Cursor có thể tự nhập hook đó: đừng cài thêm lần nữa.
 
 ## Đổi mốc nhắc
 
@@ -79,7 +112,7 @@ Hai mục dưới đây chỉ áp dụng cho Claude Code.
 | `TOKEN_RULES_CTX_WARN` | `150K` | Context bắt đầu nhắc |
 | `TOKEN_RULES_CTX_HARD` | `250K` | Context nhắc lần hai |
 
-Đặt trong `~/.claude/settings.json`:
+Đặt thành biến môi trường của công cụ; với Claude Code là trong `~/.claude/settings.json`:
 
 ```json
 { "env": { "TOKEN_RULES_BUDGET": "20", "TOKEN_RULES_CTX_WARN": "200K" } }
@@ -88,20 +121,25 @@ Hai mục dưới đây chỉ áp dụng cho Claude Code.
 ## Tự đo trước khi tin
 
 Hai quy tắc tiết kiệm được bao nhiêu tuỳ cách dùng của từng người, nên hãy đo trên dữ liệu của chính mình.
-Cả hai script đọc transcript Claude Code trong `~/.claude/projects` và chỉ in ra máy bạn, không gửi đi đâu.
+Các script chỉ đọc log trên máy và chỉ in ra máy bạn, không gửi đi đâu.
 
 ```bash
 git clone https://github.com/sayonara312/token-rules && cd token-rules
-node plugins/token-rules/lib/audit.mjs --days 14      # tiền đang đi đâu
-node plugins/token-rules/lib/simulate.mjs             # ước lượng nếu áp R1 + R2
+node plugins/token-rules/lib/audit.mjs --days 14                  # Claude Code: tiền đang đi đâu
+node plugins/token-rules/lib/simulate.mjs                         # Claude Code: ước lượng nếu áp R1 + R2
+node plugins/token-rules/lib/usage.mjs --tool codex --days 14     # token theo model, đối chiếu với bộ đếm của Codex
+node plugins/token-rules/lib/usage.mjs --tool antigravity         # token theo model (không có tiền)
 ```
+
+Đọc log Codex đã nén (`.zst`) cần Node 22.15 trở lên. Định dạng log của Codex và Antigravity không được cam kết
+ổn định: dòng không nhận ra bị bỏ qua. Số của Antigravity chưa có nguồn độc lập để đối chiếu.
 
 1. Chạy trước khi cài để có mốc so sánh.
 2. Cài, dùng khoảng hai tuần.
 3. Chạy lại với `--since <ngày cài>` và so tiền mỗi session, số session vượt trần.
 
 `simulate.mjs` là mô phỏng (giả định số lượt gọi và output giữ nguyên), không phải đo thật.
-Tiền là quy đổi theo giá API, không phải tiền gói thuê bao. Bảng giá nằm ở `PRICES` trong `lib/audit.mjs`;
+Tiền là quy đổi theo giá API, không phải tiền gói thuê bao. Bảng giá nằm ở `PRICES` trong `lib/audit.mjs` và `CODEX_PRICES` trong `lib/codex.mjs`;
 model chưa có trong bảng thì không được tính.
 
 ## Phát triển

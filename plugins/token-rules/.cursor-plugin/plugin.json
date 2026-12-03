@@ -1,0 +1,6 @@
+{
+  "name": "token-rules",
+  "version": "1.1.0",
+  "description": "R1 một session một kết quả, R2 model rẻ để làm: nạp luật đầu session",
+  "hooks": "./hooks/cursor-hooks.json"
+}

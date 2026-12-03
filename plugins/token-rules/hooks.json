@@ -1,0 +1,6 @@
+{
+  "token-rules": {
+    "SessionStart": [{ "type": "command", "command": "node hooks/antigravity.mjs session-start", "timeout": 10 }],
+    "PreInvocation": [{ "type": "command", "command": "node hooks/antigravity.mjs guard", "timeout": 10 }]
+  }
+}
