@@ -145,12 +145,21 @@ test('Antigravity and Codex SessionStart: generic rules, skipped when the user a
   assert.equal(cx(), '');
 });
 
+test('Antigravity SessionStart skips the rules from every place the user may keep them', () => {
+  for (const file of ['GEMINI.md', 'AGENTS.md', path.join('config', 'rules', 'mine.md')]) {
+    const home = tmp();
+    fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+    fs.writeFileSync(path.join(home, file), '**R1. Một session, một kết quả.**');
+    assert.equal(run('antigravity.mjs', ['session-start'], '', { GEMINI_HOME: home }), '{}', file);
+  }
+});
+
 test('Cursor SessionStart answers with additional_context, tolerating a BOM', () => {
   const out = run('session-start.mjs', [], '\uFEFF{"cursor_version":"1.0.0"}', {});
   assert.match(JSON.parse(out).additional_context, /R1\. Một session/);
 });
 
-test('Antigravity usage: counts unique steps, carries the model forward, never prices', () => {
+test('Antigravity usage without a database: counts unique steps, carries the model forward, no price', () => {
   const home = tmp();
   const logs = path.join(home, 'antigravity-cli', 'brain', 'x', '.system_generated', 'logs');
   fs.mkdirSync(logs, { recursive: true });

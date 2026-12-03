@@ -11,16 +11,22 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 | | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | có | có | có | có |
-| Hook tự nạp luật đầu session | có | có (¹) | thử nghiệm (²) | có (¹) |
-| Hook tự nhắc khi session đắt | có | có (¹) | không | app và CLI (³) |
-| Đo token từ log trên máy | có | có | không | app và CLI |
-| Quy ra tiền | có | model có giá công khai | không | không |
+| Hook tự nạp luật đầu session | có | có (¹) | thử nghiệm (²) | CLI (³) |
+| Hook tự nhắc khi session đắt | có | có (¹) | không | CLI (³) |
+| Đo token từ log trên máy | có | có | không | app, CLI, IDE (⁴) |
+| Quy ra tiền | có | model có giá công khai | không | model có giá công khai (⁵) |
 
-1. Đã thấy cả hai hook (đầu session, trước prompt) chạy trong session CLI thật trên Windows: Codex CLI 0.167 alpha
-   (với model giả chạy trên máy, bỏ qua bước trust bằng cờ chỉ dùng để thử) và Antigravity CLI 1.5.15. Chưa thử:
-   app Codex, app Antigravity, duyệt hook qua `/hooks`, và lời nhắc R2.
+1. Đã thấy cả hai hook (đầu session, trước prompt) chạy trong session thật trên Windows: Codex CLI 0.167 alpha
+   (với model giả chạy trên máy, bỏ qua bước trust bằng cờ chỉ dùng để thử). Chưa thử: app Codex, duyệt hook qua
+   `/hooks`, và lời nhắc R2 của Codex.
 2. Viết theo tài liệu, chưa chạy thử trong Cursor.
-3. Chỉ nhắc theo context và model. Bản IDE không ghi token nên không nhắc được.
+3. Đã thấy trên Antigravity CLI 1.5.23, Windows, session thật: nạp luật, nhắc R1 (context và tiền), nhắc R2, không nạp
+   khi `~/.gemini/GEMINI.md` đã có luật, và không nạp lại khi mở tiếp hội thoại. App và IDE: tài liệu Antigravity ghi
+   có hỗ trợ hook, nhưng hook của plugin này chưa được chạy ở đó nên bảng không ghi.
+4. Đọc database hội thoại `~/.gemini/<app>/conversations/<id>.db`, đủ cả IDE (transcript của IDE không ghi token).
+   Cần Node 22.13 trở lên. Hội thoại đời cũ (file `.pb` mã hoá, log `overview.txt`) không ghi token ở chỗ đọc được.
+5. Giá API công khai của Google và Anthropic. Không tính tiền: lượt mang tên gộp của chế độ ghép planner với executor, lượt mà database
+   không ghi tên hiển thị của model, và lượt chỉ còn trong transcript. Không bảng giá nào nêu các tên đó.
 
 ## Cài skill (mọi công cụ)
 
@@ -94,6 +100,9 @@ git clone https://github.com/sayonara312/token-rules
 agy plugin install ./token-rules/plugins/token-rules
 ```
 
+Database ghi sau mỗi lượt, nên hook thấy đến lượt gọi liền trước. Lời nhắc được chèn vào context của model (model nói
+lại cho bạn). Tiền gồm cả hội thoại con (subagent). Khi không đọc được database, hook chỉ nhắc theo context từ transcript.
+
 `agy plugin validate` sẽ cảnh báo `hooks/hooks.json` không được đọc: file đó dành cho Claude Code và Codex,
 Antigravity dùng `hooks.json` ở gốc plugin. Nếu `~/.gemini/GEMINI.md`, `~/.gemini/AGENTS.md` hoặc
 `~/.gemini/config/rules/` đã có R1/R2 thì plugin không nạp lại.
@@ -143,8 +152,11 @@ Bậc: `light`, `standard`, `deep`, `top`.
 
 Giá là USD / 1M token, thứ tự cột ghi ở `priceColumns`. Họ tự khai được xét trước họ có sẵn, và được nêu tên
 trong luật và câu nhắc cho bậc của nó.
-`longPrompt` (chỉ `claude`, không bắt buộc): lượt gọi có prompt dài hơn `over` token, tính cả đọc và ghi cache,
+`longPrompt` (`claude` và `antigravity`, không bắt buộc): lượt gọi có prompt dài hơn `over` token, tính cả đọc và ghi cache,
 được tính toàn bộ theo giá này. Khai lại giá của model có sẵn thì bậc dài có sẵn của nó bị bỏ, cần thì khai lại. Khai sai thì phần sai bị bỏ qua; checker in lý do.
+
+Giá của Antigravity khớp theo tên hiển thị, bỏ phần trong ngoặc (mức suy luận); model của Anthropic lấy giá ở mục
+`claude`. `priceChanges` trong `models.json` là giá đã công bố sẽ đổi từ một ngày: lượt gọi từ ngày đó tính giá mới.
 
 Giới hạn:
 
@@ -165,11 +177,17 @@ git clone https://github.com/sayonara312/token-rules && cd token-rules
 node plugins/token-rules/lib/audit.mjs --days 14                  # Claude Code: tiền đang đi đâu
 node plugins/token-rules/lib/simulate.mjs                         # Claude Code: ước lượng nếu áp R1 + R2
 node plugins/token-rules/lib/usage.mjs --tool codex --days 14     # token theo model, đối chiếu với bộ đếm của Codex
-node plugins/token-rules/lib/usage.mjs --tool antigravity         # token theo model (không có tiền)
+node plugins/token-rules/lib/usage.mjs --tool antigravity         # token và tiền theo model, đối chiếu database với transcript
 ```
 
 Đọc log Codex đã nén (`.zst`) cần Node 22.15 trở lên. Định dạng log của Codex và Antigravity không được cam kết
-ổn định: dòng không nhận ra bị bỏ qua. Số của Antigravity chưa có nguồn độc lập để đối chiếu.
+ổn định: dòng không nhận ra bị bỏ qua.
+
+Với Antigravity, mỗi dòng transcript có token được so với database (ghi riêng, không dựng từ transcript, nhưng do cùng
+chương trình ghi: đây không phải hoá đơn phía máy chủ). Checker báo số lượt khớp cả ba số, lượt của step đã bị ghi lại
+(database chỉ giữ bản sau; vẫn được cộng), lượt chưa giải thích được, độ lệch, và số hội thoại không so được vì chỉ có
+một nguồn hoặc không có nguồn nào. Nó cũng liệt kê mọi dạng dòng gặp phải, đọc hay bỏ qua và vì sao; `transcript_full.jsonl`
+và `chunks/` lặp lại transcript nên không đọc.
 
 1. Chạy trước khi cài để có mốc so sánh.
 2. Cài, dùng khoảng hai tuần.

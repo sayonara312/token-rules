@@ -1,52 +1,18 @@
 #!/usr/bin/env node
 // Đếm token từ log Codex và Antigravity trên máy. Chỉ đọc, chỉ in ra máy bạn.
+// Codex đọc rollout; Antigravity đọc database hội thoại (cần Node 22.13+) và đối chiếu với transcript.
 // Chạy: node usage.mjs --tool codex|antigravity [--root DIR] [--days N] [--json]
 // Tiền chỉ tính cho model có giá công khai; không đoán giá và không đoán token.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { pathToFileURL } from 'node:url';
+import { antigravityUsage } from './antigravity-usage.mjs';
 import { codexCost } from './codex.mjs';
+import { addTo, readLines, walk } from './usage-files.mjs';
 import { MODEL_WARNINGS, isUnknown } from './models.mjs';
 
-const walk = (dir, out = []) => {
-  let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
-  for (const e of entries) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out); else out.push(p);
-  }
-  return out;
-};
-
-function readLines(file) {
-  let buf = fs.readFileSync(file);
-  if (file.endsWith('.zst')) {
-    if (!zlib.zstdDecompressSync) throw new Error('cần Node 22.15 trở lên để giải nén .zst');
-    buf = zlib.zstdDecompressSync(buf);
-  }
-  let bad = 0;
-  const rows = [];
-  for (const line of buf.toString('utf8').split('\n')) {
-    if (!line) continue;
-    try { rows.push(JSON.parse(line)); } catch { bad++; }
-  }
-  if (!rows.length && bad) throw new Error('không có dòng JSON nào đọc được');
-  return { rows, bad };
-}
-
-function totals() {
-  return { calls: 0, input: 0, cacheRead: 0, output: 0, cost: null };
-}
-function addTo(models, model, input, cacheRead, output, cost) {
-  const m = (models[model ?? '(không ghi model)'] ??= totals());
-  m.calls++;
-  m.input += input;
-  m.cacheRead += cacheRead;
-  m.output += output;
-  if (cost != null) m.cost = (m.cost ?? 0) + cost;
-}
+export { antigravityUsage };
 
 function scan(files, since, each) {
   const res = { files: 0, read: 0, badLines: 0, unreadable: [] };
@@ -121,30 +87,6 @@ export function codexUsage({ root = process.env.CODEX_HOME || path.join(os.homed
   return { tool: 'codex', ...res, models, check };
 }
 
-export function antigravityUsage({ root = path.join(process.env.GEMINI_HOME || path.join(os.homedir(), '.gemini')), since = 0 } = {}) {
-  const files = ['antigravity', 'antigravity-cli', 'antigravity-ide'].flatMap((app) => {
-    const brain = path.join(root, app, 'brain');
-    let ids = [];
-    try { ids = fs.readdirSync(brain); } catch { return []; }
-    return ids.map((id) => path.join(brain, id, '.system_generated', 'logs', 'transcript.jsonl')).filter((f) => fs.existsSync(f));
-  });
-  const models = {};
-  const check = { sessions: 0, noUsage: 0, note: 'không có nguồn độc lập để đối chiếu: số lấy nguyên từ transcript' };
-  const res = scan(files, since, (file, rows) => {
-    const calls = new Map();
-    let model;
-    for (const j of rows) {
-      if (j.input_tokens == null) continue;
-      model = j.model ?? model;
-      calls.set(j.step_index, { model, j });
-    }
-    if (!calls.size) { check.noUsage++; return; }
-    check.sessions++;
-    for (const { model: m, j } of calls.values()) addTo(models, m, j.input_tokens, j.cache_read_tokens || 0, j.output_tokens || 0, null);
-  });
-  return { tool: 'antigravity', ...res, models, check };
-}
-
 export function report(r) {
   const n = (x) => x.toLocaleString('en-US');
   const L = [`# Token ${r.tool}`, '', `${r.files} file, đọc được ${r.read}${r.badLines ? `, ${r.badLines} dòng hỏng` : ''}`, ''];
@@ -155,8 +97,13 @@ export function report(r) {
   const unknown = Object.keys(r.models).filter((m) => isUnknown(r.tool, m));
   if (unknown.length) L.push('', `Model chưa biết (không đoán bậc, không đoán giá): ${unknown.join(', ')}`);
   for (const w of MODEL_WARNINGS) L.push(`Khai model bị bỏ qua: ${w}`);
-  const { mismatched, note, ...counts } = r.check;
+  const { mismatched, note, forms, drift, ...counts } = r.check;
   L.push('', `Kiểm tra: ${Object.entries(counts).map(([key, v]) => `${key}=${v}`).join(', ')}`);
+  if (drift) L.push(`Lệch database so với transcript trên các lượt cả hai cùng ghi: ${Object.entries(drift).map(([key, v]) => `${key} ${v}`).join(', ')}`);
+  if (forms) {
+    L.push('', '| Dạng dòng (nguồn/loại) | Đọc | Bỏ qua | Lý do bỏ qua |', '|---|---|---|---|');
+    for (const [form, x] of Object.entries(forms).sort()) L.push(`| ${form} | ${n(x.read)} | ${n(x.skipped)} | ${x.reason ?? ''} |`);
+  }
   if (note) L.push(note);
   for (const m of mismatched ?? []) {
     L.push(`- thread …${m.thread}: cộng được ${n(m.parsed)}, bộ đếm Codex cao nhất ${n(m.codex)} (kế thừa ${n(m.inherited)}, reset ${n(m.reset)}, chưa giải thích ${n(m.gap)})`);

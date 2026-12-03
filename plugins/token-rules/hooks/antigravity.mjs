@@ -2,8 +2,8 @@
 // Antigravity: `node hooks/antigravity.mjs session-start` (SessionStart) và `... guard` (PreInvocation).
 // PreInvocation chạy trước mỗi lượt gọi model; trạng thái theo conversation bảo đảm mỗi bậc chỉ nhắc một lần.
 import { thresholds } from '../lib/config.mjs';
-import { loadState, readNew, evaluate } from '../lib/guard.mjs';
-import { antigravityLine } from '../lib/readers.mjs';
+import { loadState, evaluate } from '../lib/guard.mjs';
+import { track } from '../lib/antigravity-session.mjs';
 import { R2, rulesText } from '../lib/tools.mjs';
 
 let raw = '';
@@ -16,7 +16,7 @@ try {
   if (starting) text = rulesText('antigravity');
   else if (input.conversationId && input.transcriptPath) {
     const { st, save } = loadState(input.conversationId);
-    readNew(input.transcriptPath, st, antigravityLine, true);
+    track(st, input.conversationId, input.transcriptPath);
     if (input.modelName) st.model = input.modelName;
     text = evaluate(st, thresholds(), { r2: R2.antigravity })?.note ?? null;
     save();

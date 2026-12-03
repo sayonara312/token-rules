@@ -56,6 +56,7 @@ function merge(data, extra, warnings) {
       if (valid(price)) {
         to.prices = { [model]: price, ...Object.fromEntries(Object.entries(to.prices).filter(([k]) => k !== model)) };
         delete to.longPrompt?.[model]; // giá tự khai không đi kèm bậc dài của giá cũ
+        delete to.priceChanges?.[model];
       } else warnings.push(`${tool}.prices "${model}": ${need}`);
     }
     for (const [model, long] of Object.entries(isObject(from.longPrompt) ? from.longPrompt : {})) {
@@ -93,9 +94,12 @@ export function defaultFamily(tool, tier) {
 }
 
 // promptTokens vượt mốc "over" của model thì cả lượt gọi tính theo giá bậc dài.
-export const priceOf = (tool, model, promptTokens = 0) => {
-  const { prices, longPrompt } = MODELS[tool];
+// priceChanges: giá đã công bố sẽ đổi từ một ngày; lượt gọi từ ngày đó (UTC) tính giá mới.
+export const priceOf = (tool, model, promptTokens = 0, at = Date.now()) => {
+  const { prices, longPrompt, priceChanges } = MODELS[tool];
   if (!prices || !Object.hasOwn(prices, model)) return null;
+  const change = priceChanges && Object.hasOwn(priceChanges, model) ? priceChanges[model] : null;
+  if (change && at >= Date.parse(change.from)) return change.prices;
   const long = longPrompt && Object.hasOwn(longPrompt, model) ? longPrompt[model] : null;
   return long && promptTokens > long.over ? long.prices : prices[model];
 };
