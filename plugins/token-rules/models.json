@@ -89,6 +89,30 @@
   "antigravity": {
     "switch": "/model",
     "r2": ["deep", "top"],
+    "pricesChecked": "2026-12-04",
+    "priceSource": "https://ai.google.dev/gemini-api/docs/pricing (bậc Standard) và https://cloud.google.com/model-garden/pricing (Global)",
+    "priceColumns": ["input", "output", "cacheRead"],
+    "priceFallback": ["claude"],
+    "prices": {
+      "gemini-4-carbon": [4, 20, 0.2],
+      "gemini-4-neon": [3, 15, 0.15],
+      "gemini-4-hydrogen": [1.5, 7.5, 0.075],
+      "gemini-4-argon": [4, 20, 0.2],
+      "gemini-3.8-flash": [0.75, 3.75, 0.075],
+      "gemini-3.7-flash": [0.75, 3.75, 0.075],
+      "gemini-3.6-flash": [0.75, 3.75, 0.075],
+      "gemini-3.5-flash": [1.5, 9, 0.15],
+      "gemini-3.5-flash-lite": [0.3, 2.5, 0.03],
+      "gemini-3.1-pro": [2, 12, 0.2]
+    },
+    "longPrompt": {
+      "gemini-3.1-pro": { "over": 200000, "prices": [4, 18, 0.4] }
+    },
+    "priceChanges": {
+      "gemini-3.8-flash": { "from": "2027-01-01", "prices": [1.5, 7.5, 0.15] },
+      "gemini-3.7-flash": { "from": "2027-01-01", "prices": [1.5, 7.5, 0.15] },
+      "gemini-3.6-flash": { "from": "2027-01-01", "prices": [1.5, 7.5, 0.15] }
+    },
     "families": {
       "orchestrator": "standard",
       "hydrogen": "light",

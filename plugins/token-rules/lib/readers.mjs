@@ -49,11 +49,41 @@ function addCodexCost(f, field, cost) {
   f.priced = true;
 }
 
+// Mọi dạng dòng ("nguồn/loại") đã thấy trong transcript của app, CLI, IDE và trong overview.txt đời cũ.
+// Chỉ hai dạng đầu có thể mang token (usage: true); các dạng còn lại bỏ qua với lý do ghi kèm.
+const TOOL_RESULT = 'kết quả công cụ, không phải lượt gọi model';
+const INJECTED = 'nội dung đưa vào hội thoại, không phải lượt gọi model';
+const forms = (reason, ...names) => Object.fromEntries(names.map((n) => [n, { reason }]));
+export const ANTIGRAVITY_FORMS = {
+  'MODEL/PLANNER_RESPONSE': { usage: true, reason: 'dòng không ghi token (bản IDE, overview.txt đời cũ, hoặc lượt lỗi)' },
+  'SYSTEM/CHECKPOINT': { usage: true, reason: 'điểm tóm tắt không ghi token trên dòng' },
+  ...forms(TOOL_RESULT, 'MODEL/ASK_QUESTION', 'MODEL/BROWSER_SUBAGENT', 'MODEL/CODE_ACTION', 'MODEL/GENERIC', 'MODEL/GREP_SEARCH',
+    'MODEL/LIST_DIRECTORY', 'MODEL/READ_URL_CONTENT', 'MODEL/RUN_COMMAND', 'MODEL/SEARCH_WEB', 'MODEL/VIEW_FILE'),
+  ...forms('thao tác do người dùng đưa vào, không phải lượt gọi model', 'USER_EXPLICIT/CODE_ACTION', 'USER_EXPLICIT/RUN_COMMAND', 'USER_EXPLICIT/VIEW_FILE'),
+  ...forms('tin người dùng gõ', 'USER_EXPLICIT/USER_INPUT'),
+  ...forms(INJECTED, 'SYSTEM/CONVERSATION_HISTORY', 'SYSTEM/EPHEMERAL_MESSAGE', 'SYSTEM/KNOWLEDGE_ARTIFACTS', 'SYSTEM/SYSTEM_MESSAGE', 'SYSTEM_SDK/SYSTEM_MESSAGE'),
+  ...forms('thông báo lỗi, không ghi token', 'SYSTEM/ERROR_MESSAGE', 'SYSTEM_SDK/ERROR_MESSAGE'),
+};
+
+// { form, read, reason }. reason = null nghĩa là dòng được đọc; known = false là dạng chưa gặp.
+export function classifyAntigravity(j) {
+  const form = `${j?.source}/${j?.type}`;
+  const known = Object.hasOwn(ANTIGRAVITY_FORMS, form) ? ANTIGRAVITY_FORMS[form] : null;
+  // Dòng nào có token và step thì đọc, kể cả dạng mới: số do chính log ghi, không phải đoán.
+  const read = j?.input_tokens != null && j.step_index != null;
+  return { form, known: Boolean(known), read, reason: read ? null : known?.reason ?? 'dạng chưa gặp' };
+}
+
+// Một step được ghi lại (làm lại lượt) có hai dòng cùng step_index nhưng số khác: là hai lượt gọi.
+export const antigravityKey = (j) => `${j.step_index}|${j.input_tokens}|${j.cache_read_tokens || 0}|${j.output_tokens || 0}`;
+
 export function antigravityLine(line, f, st) {
   if (!line.includes('"input_tokens"')) return;
   const j = parse(line);
-  if (!j || j.input_tokens == null || j.step_index == null) return;
+  if (!j || !classifyAntigravity(j).read) return;
   if (j.model) f.model = j.model;
-  // input_tokens không gồm phần đọc cache. Tên model nội bộ, không có giá công khai: không quy ra tiền.
-  addCall(st, f, { key: String(j.step_index), cost: null, ctx: j.input_tokens + (j.cache_read_tokens || 0), model: f.model });
+  // input_tokens không gồm phần đọc cache. Tên trong transcript là tên nội bộ: không quy ra tiền từ đây.
+  // Lượt tóm tắt (checkpoint) không phản ánh context của vòng chính.
+  const ctx = j.type === 'CHECKPOINT' ? st.ctx : j.input_tokens + (j.cache_read_tokens || 0);
+  addCall(st, f, { key: antigravityKey(j), cost: null, ctx, model: f.model });
 }
