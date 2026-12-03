@@ -1,27 +1,41 @@
 // Những gì khác nhau giữa các công cụ: nhận diện, câu nhắc R2, và nơi người dùng có thể đã chép sẵn luật.
+// Tên model trong câu nhắc và trong mẫu luật được điền từ models.json.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { thresholds, k } from './config.mjs';
+import { MODELS, familyOf, defaultFamily, r2Pattern, switchCommand } from './models.mjs';
+
+const nameFor = (tool, tier) => defaultFamily(tool, tier)?.name ?? `model bậc ${MODELS.tierNames[tier]}`;
+const switchTo = (tool, tier) => switchCommand(tool, defaultFamily(tool, tier)?.key ?? '').trim();
+
+// `test` quyết định có nhắc không, `message(model)` trả câu nhắc cho đúng model đang chạy.
+const r2 = (tool, message) => ({ test: r2Pattern(tool), message: (model) => message(familyOf(tool, model)) });
 
 export const R2 = {
-  claude: {
-    test: /opus/,
-    note: 'token-guard R2: session chính đang chạy Opus. Nếu việc còn lại chỉ là triển khai/test, nhắc người dùng 1 dòng chuyển `/model sonnet` (hoặc chọn Sonnet trong app).',
-    user: '⚠ Session đang chạy Opus: phần triển khai nên dùng Sonnet.',
-  },
-  codex: {
-    test: /astra/,
-    note: 'token-guard R2: session đang chạy model bậc Sâu (Astra). Nếu việc còn lại chỉ là triển khai/test, nhắc người dùng 1 dòng đổi sang Sol bằng `/model`.',
-    user: '⚠ Session đang chạy Astra: phần triển khai nên dùng Sol.',
-  },
-  antigravity: {
-    // Orchestrator là bậc Chuẩn dù tên model lập kế hoạch có thể nằm trong tên log.
-    test: /^(?!.*orchestrator).*(opus|fable|carbon|neon)/,
+  claude: r2('claude', (now) => ({
+    note: `token-guard R2: session chính đang chạy ${now.name}. Nếu việc còn lại chỉ là triển khai/test, nhắc người dùng 1 dòng chuyển \`${switchTo('claude', 'standard')}\` (hoặc chọn ${nameFor('claude', 'standard')} trong app).`,
+    user: `⚠ Session đang chạy ${now.name}: phần triển khai nên dùng ${nameFor('claude', 'standard')}.`,
+  })),
+  codex: r2('codex', (now) => ({
+    note: `token-guard R2: session đang chạy model bậc ${MODELS.tierNames[now.tier]} (${now.name}). Nếu việc còn lại chỉ là triển khai/test, nhắc người dùng 1 dòng đổi sang ${nameFor('codex', 'standard')} bằng \`${switchTo('codex', 'standard')}\`.`,
+    user: `⚠ Session đang chạy ${now.name}: phần triển khai nên dùng ${nameFor('codex', 'standard')}.`,
+  })),
+  antigravity: r2('antigravity', () => ({
     note: 'token-guard R2: session đang chạy model bậc Sâu trở lên. Nếu việc còn lại chỉ là triển khai/test, nhắc người dùng 1 dòng đổi sang model bậc Chuẩn.',
     user: '⚠ Session đang chạy model đắt: phần triển khai nên dùng model bậc Chuẩn.',
-  },
+  })),
 };
+
+// "Đắt ~N lần" lấy từ giá output của bản có giá đứng đầu mỗi họ; thiếu giá thì không nêu số.
+function topCost(tool) {
+  const output = (tier) => {
+    const key = defaultFamily(tool, tier)?.key;
+    return Object.entries(MODELS[tool].prices ?? {}).find(([m]) => familyOf(tool, m)?.key === key)?.[1][1];
+  };
+  const ratio = Math.round((output('top') / output('deep')) * 10) / 10;
+  return ratio > 1 ? `Đắt ~${ratio} lần ${nameFor(tool, 'deep')}` : `Đắt hơn ${nameFor(tool, 'deep')}`;
+}
 
 // Codex dùng chung hooks/hooks.json với Claude Code, nên phải nhận diện lúc chạy. Tên file transcript quyết định;
 // PLUGIN_ROOT là tên biến quá chung, chỉ dùng khi Codex không đưa transcript.
@@ -55,7 +69,19 @@ export function rulesText(tool, env = process.env) {
   const has = (f) => { try { return fs.readFileSync(f, 'utf8').includes(RULE_MARK); } catch { return false; } };
   if (ruleFiles(tool, env).some(has)) return null;
   const T = thresholds(env);
-  const name = tool === 'claude' ? 'rules.md' : 'rules-generic.md';
-  return fs.readFileSync(path.join(import.meta.dirname, '..', name), 'utf8')
-    .replaceAll('{{BUDGET}}', `$${T.budget}`).replaceAll('{{CTX_WARN}}', k(T.ctxWarn));
+  const claude = tool === 'claude';
+  const values = {
+    BUDGET: `$${T.budget}`,
+    CTX_WARN: k(T.ctxWarn),
+    // Chỉ rules.md (Claude Code) nêu tên model; rules-generic.md viết theo bậc.
+    ...(claude && {
+      STANDARD: nameFor('claude', 'standard'),
+      DEEP: nameFor('claude', 'deep'),
+      TOP: nameFor('claude', 'top'),
+      TOP_COST: topCost('claude'),
+      SWITCH_STANDARD: switchTo('claude', 'standard'),
+    }),
+  };
+  return fs.readFileSync(path.join(import.meta.dirname, '..', claude ? 'rules.md' : 'rules-generic.md'), 'utf8')
+    .replace(/\{\{(\w+)\}\}/g, (all, key) => values[key] ?? all);
 }

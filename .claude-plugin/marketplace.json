@@ -8,7 +8,7 @@
     {
       "name": "token-rules",
       "source": "./plugins/token-rules",
-      "description": "R1 một session một kết quả, R2 Sonnet làm Opus nghĩ: nạp luật đầu session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy Opus"
+      "description": "R1 một session một kết quả, R2 model rẻ để làm, model mạnh để nghĩ: nạp luật đầu session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy model đắt"
     },
     {
       "name": "model-selection-rule",

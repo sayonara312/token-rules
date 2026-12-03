@@ -1,0 +1,99 @@
+{
+  "tierNames": { "light": "Nhẹ", "standard": "Chuẩn", "deep": "Sâu", "top": "Cao nhất" },
+  "names": {
+    "haiku": "Haiku",
+    "sonnet": "Sonnet",
+    "opus": "Opus",
+    "fable": "Fable",
+    "luna": "Luna",
+    "sol": "Sol",
+    "terra": "Terra",
+    "astra": "Astra",
+    "composer": "Composer",
+    "grok": "Grok",
+    "orchestrator": "Orchestrator",
+    "hydrogen": "Hydrogen",
+    "carbon": "Carbon",
+    "neon": "Neon"
+  },
+  "tiersChecked": "2026-11-28",
+  "claude": {
+    "switch": "/model {family}",
+    "r2": ["deep"],
+    "reference": "claude-sonnet-5-5",
+    "families": {
+      "haiku": "light",
+      "sonnet": "standard",
+      "opus": "deep",
+      "fable": "top"
+    },
+    "pricesChecked": "2026-11-03",
+    "priceSource": "skill claude-api",
+    "priceColumns": ["input", "output", "cacheRead"],
+    "prices": {
+      "claude-fable-5-2": [8, 40, 0.2],
+      "claude-fable-5-1": [10, 50, 1.0],
+      "claude-fable-5": [10, 50, 1.0],
+      "claude-opus-5-5": [4, 20, 0.2],
+      "claude-opus-5": [5, 25, 0.5],
+      "claude-opus-4-8": [5, 25, 0.5],
+      "claude-opus-4-7": [5, 25, 0.5],
+      "claude-opus-4-6": [5, 25, 0.5],
+      "claude-sonnet-5-5": [2, 10, 0.1],
+      "claude-sonnet-5": [2, 10, 0.2],
+      "claude-sonnet-4-6": [3, 15, 0.3],
+      "claude-haiku-5-5": [0.1, 0.5, 0.01],
+      "claude-haiku-4-5": [1, 5, 0.1]
+    }
+  },
+  "codex": {
+    "switch": "/model",
+    "r2": ["deep"],
+    "families": {
+      "luna": "light",
+      "sol": "standard",
+      "astra": "deep"
+    },
+    "pricesChecked": "2026-12-03",
+    "priceSource": "https://developers.openai.com/api/docs/pricing.md (bậc Standard)",
+    "priceColumns": ["input", "cachedInput", "cacheWrite30m", "output"],
+    "longContext": 272000,
+    "prices": {
+      "gpt-6.2-astra": [8, 0.4, 10, 40],
+      "gpt-6.2-sol": [2, 0.1, 2.5, 10],
+      "gpt-6.1-sol": [2, 0.1, 2.5, 10],
+      "gpt-6.1-terra": [1, 0.05, 1.25, 5],
+      "gpt-6-astra": [10, 1, 12.5, 50],
+      "gpt-6-sol": [2, 0.2, 2.5, 10],
+      "gpt-6-luna": [0.1, 0.01, 0.125, 0.5],
+      "gpt-5.6-sol": [5, 0.5, 6.25, 30],
+      "gpt-5.6-terra": [2, 0.2, 2.5, 12],
+      "gpt-5.6-luna": [0.2, 0.02, 0.25, 1.2],
+      "gpt-5.5": [5, 0.5, 5, 30],
+      "gpt-5.4": [2.5, 0.25, 2.5, 15]
+    }
+  },
+  "cursor": {
+    "families": {
+      "composer": "light",
+      "haiku": "light",
+      "grok": "standard",
+      "sonnet": "standard",
+      "opus": "deep",
+      "fable": "top"
+    }
+  },
+  "antigravity": {
+    "switch": "/model",
+    "r2": ["deep", "top"],
+    "families": {
+      "orchestrator": "standard",
+      "hydrogen": "light",
+      "sonnet": "standard",
+      "carbon": "deep",
+      "opus": "deep",
+      "neon": "top",
+      "fable": "top"
+    }
+  }
+}

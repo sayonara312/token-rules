@@ -8,6 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { codexCost } from './codex.mjs';
+import { MODEL_WARNINGS, isUnknown } from './models.mjs';
 
 const walk = (dir, out = []) => {
   let entries = [];
@@ -151,6 +152,9 @@ export function report(r) {
   for (const [name, m] of Object.entries(r.models).sort((a, b) => b[1].input - a[1].input)) {
     L.push(`| ${name} | ${n(m.calls)} | ${n(m.input)} | ${n(m.cacheRead)} | ${n(m.output)} | ${m.cost == null ? 'không có giá' : `$${m.cost.toFixed(2)}`} |`);
   }
+  const unknown = Object.keys(r.models).filter((m) => isUnknown(r.tool, m));
+  if (unknown.length) L.push('', `Model chưa biết (không đoán bậc, không đoán giá): ${unknown.join(', ')}`);
+  for (const w of MODEL_WARNINGS) L.push(`Khai model bị bỏ qua: ${w}`);
   const { mismatched, note, ...counts } = r.check;
   L.push('', `Kiểm tra: ${Object.entries(counts).map(([key, v]) => `${key}=${v}`).join(', ')}`);
   if (note) L.push(note);

@@ -120,6 +120,38 @@ Nếu đã cài plugin cho Claude Code, Cursor có thể tự nhập hook đó: 
 { "env": { "TOKEN_RULES_BUDGET": "20", "TOKEN_RULES_CTX_WARN": "200K" } }
 ```
 
+## Model mới
+
+Họ model, bậc, tên hiển thị, lệnh đổi model, giá và ngày tra giá nằm hết trong
+[`models.json`](plugins/token-rules/models.json). Model được nhận theo **tên họ** nằm trong tên model.
+
+| Trường hợp | Chuyện gì xảy ra | Cần làm |
+|---|---|---|
+| Bản mới của họ đã có | Đúng bậc, nhắc R2 đúng. Chưa có tiền cho tới khi có giá (không mượn giá bản cũ) | Không cần gì cho bậc; thêm giá nếu muốn tính tiền |
+| Họ mới | Chỉ nhắc context cho tới khi được khai | Thêm 1 dòng |
+| Model lạ | Chỉ nhắc context, không đoán bậc, không đoán giá; checker liệt kê "model chưa biết" | — |
+
+Tự khai, không chờ bản phát hành: file `~/.token-rules/models.json`, hoặc biến `TOKEN_RULES_MODELS`
+(JSON viết thẳng hoặc đường dẫn file; biến thắng file). Công cụ: `claude`, `codex`, `cursor`, `antigravity`.
+Bậc: `light`, `standard`, `deep`, `top`.
+
+```json
+{ "claude": { "families": { "newfamily": "deep" },
+              "prices": { "claude-newfamily-1": [4, 20, 0.2] } } }
+```
+
+Giá là USD / 1M token, thứ tự cột ghi ở `priceColumns`. Họ tự khai được xét trước họ có sẵn, và được nêu tên
+trong luật và câu nhắc cho bậc của nó. Khai sai thì phần sai bị bỏ qua; checker in lý do.
+
+Giới hạn:
+
+- Giá khớp đúng tên model: mỗi bản mới (kể cả tên có thêm ngày) cần thêm một dòng giá.
+- Công cụ đổi cách đặt tên đến mức tên họ không còn đứng riêng (viết dính liền, viết hoa, đổi sang mã nội bộ)
+  thì model thành "chưa biết" cho tới khi được khai.
+- Model tham chiếu để tính phần chênh của R2 (`claude.reference`) không tự chuyển sang bản mới.
+- Cách tính tiền (hệ số ghi cache, phụ thu context dài) nằm trong code: công cụ đổi cách tính thì phải sửa code.
+- Mô tả plugin và bảng trong skill `model-selection-rule` là chữ tĩnh, không đọc phần tự khai.
+
 ## Tự đo trước khi tin
 
 Hai quy tắc tiết kiệm được bao nhiêu tuỳ cách dùng của từng người, nên hãy đo trên dữ liệu của chính mình.
@@ -141,8 +173,8 @@ node plugins/token-rules/lib/usage.mjs --tool antigravity         # token theo m
 3. Chạy lại với `--since <ngày cài>` và so tiền mỗi session, số session vượt trần.
 
 `simulate.mjs` là mô phỏng (giả định số lượt gọi và output giữ nguyên), không phải đo thật.
-Tiền là quy đổi theo giá API, không phải tiền gói thuê bao. Bảng giá nằm ở `PRICES` trong `lib/audit.mjs` và `CODEX_PRICES` trong `lib/codex.mjs`;
-model chưa có trong bảng thì không được tính.
+Tiền là quy đổi theo giá API, không phải tiền gói thuê bao. Bảng giá nằm trong `models.json`;
+model chưa có trong bảng thì không được tính tiền (hook vẫn nhắc context).
 
 ## Phát triển
 
