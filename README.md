@@ -1,41 +1,43 @@
 # token-rules
 
-Bớt hao token khi làm việc với AI agent bằng hai quy tắc. *(Token-saving rules and hooks for Claude Code; docs in Vietnamese.)*
+Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Antigravity) bằng hai quy tắc.
+*(Token-saving rules for AI coding agents; docs in Vietnamese.)*
 
 - **R1. Một session, một kết quả.** Session càng dài, mỗi lượt càng đắt vì phải gửi lại toàn bộ hội thoại.
 - **R2. Model rẻ để làm, model mạnh chỉ để nghĩ.**
 
-| Plugin | Làm gì |
-|---|---|
-| `token-rules` | Hook `SessionStart` nạp R1/R2. Hook `UserPromptSubmit` (`token-guard`) nhắc khi session chạm ngân sách, context lớn hoặc đang chạy Opus; chỉ nhắc, không chặn. Kèm checker `audit.mjs` và mô phỏng `simulate.mjs` |
-| `model-selection-rule` | Skill chọn model theo loại việc và quyết định compact / clear / session mới |
+## Công cụ nào dùng được gì
 
-## Cài cho Claude Code
+| | Claude Code | Codex | Cursor | Antigravity |
+|---|---|---|---|---|
+| Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | có | có | có | có |
+| Hook tự nạp luật và tự nhắc khi session đắt | có | chưa | chưa | chưa |
+| Đo tiền token từ transcript | có | chưa | chưa | chưa |
 
-Cần Node 20.11 trở lên trong PATH.
+## Cài skill (mọi công cụ)
+
+Dùng CLI [`skills`](https://github.com/vercel-labs/skills) (cần Node):
 
 ```bash
-claude plugin marketplace add sayonara312/token-rules
-claude plugin install token-rules@token-rules
-claude plugin install model-selection-rule@token-rules
+npx skills add sayonara312/token-rules -g
 ```
 
-Mở session mới để hook có hiệu lực. Nếu `~/.claude/CLAUDE.md` đã có sẵn R1/R2, hoặc `settings.json` đã đăng ký
-`~/.claude/hooks/token-guard.mjs`, plugin tự bỏ phần trùng.
+CLI sẽ hỏi cài cho công cụ nào. Cập nhật về sau: `npx skills update -g`.
 
-## Cài cho Codex, Cursor, Antigravity
-
-Các công cụ này chỉ dùng được skill (không có hook). Chép `SKILL.md` vào thư mục skill của công cụ:
+Hoặc chép tay `plugins/model-selection-rule/skills/model-selection-rule/SKILL.md` vào thư mục skill của công cụ:
 
 | Công cụ | Thư mục |
 |---|---|
+| Claude Code | `~/.claude/skills/model-selection-rule/` |
 | Codex | `~/.codex/skills/model-selection-rule/` |
 | Cursor | `~/.cursor/skills/model-selection-rule/` |
 | Antigravity | `~/.agents/skills/model-selection-rule/` |
 
+Ví dụ chép cho cả bốn (bỏ bớt thư mục của công cụ không dùng):
+
 ```bash
 git clone https://github.com/sayonara312/token-rules
-for d in ~/.codex ~/.cursor ~/.agents; do
+for d in ~/.claude ~/.codex ~/.cursor ~/.agents; do
   mkdir -p $d/skills/model-selection-rule
   cp token-rules/plugins/model-selection-rule/skills/model-selection-rule/SKILL.md $d/skills/model-selection-rule/
 done
@@ -45,12 +47,29 @@ PowerShell:
 
 ```powershell
 git clone https://github.com/sayonara312/token-rules
-foreach ($d in '.codex', '.cursor', '.agents') {
+foreach ($d in '.claude', '.codex', '.cursor', '.agents') {
   $to = Join-Path $HOME "$d/skills/model-selection-rule"
   New-Item -ItemType Directory -Force $to | Out-Null
   Copy-Item token-rules/plugins/model-selection-rule/skills/model-selection-rule/SKILL.md $to
 }
 ```
+
+## Thêm cho Claude Code: hook và checker
+
+Cần Node 20.11 trở lên trong PATH.
+
+```bash
+claude plugin marketplace add sayonara312/token-rules
+claude plugin install token-rules@token-rules
+```
+
+Plugin `token-rules` nạp R1/R2 đầu mỗi session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy model đắt (Opus).
+Chỉ nhắc, không chặn. Mở session mới để hook có hiệu lực. Nếu `~/.claude/CLAUDE.md` đã có sẵn R1/R2, hoặc
+`settings.json` đã đăng ký `~/.claude/hooks/token-guard.mjs`, plugin tự bỏ phần trùng.
+
+Muốn cài skill bằng plugin thay cho CLI `skills`: `claude plugin install model-selection-rule@token-rules` (chọn một trong hai cách).
+
+Hai mục dưới đây chỉ áp dụng cho Claude Code.
 
 ## Đổi mốc nhắc
 
