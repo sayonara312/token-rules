@@ -11,8 +11,8 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 | | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | có | có | có | có |
-| Hook tự nạp luật đầu session | có | có (¹) | thử nghiệm (²) | CLI (³) |
-| Hook tự nhắc khi session đắt | có | có (¹) | không | CLI (³) |
+| Hook tự nạp luật đầu session | có | có (¹) | thử nghiệm (²) | app, CLI, IDE (³) |
+| Hook tự nhắc khi session đắt | có | có (¹) | không | app, CLI (³) |
 | Đo token từ log trên máy | có | có | không | app, CLI, IDE (⁴) |
 | Quy ra tiền | có | model có giá công khai | không | model có giá công khai (⁵) |
 
@@ -20,11 +20,13 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
    (với model giả chạy trên máy, bỏ qua bước trust bằng cờ chỉ dùng để thử). Chưa thử: app Codex, duyệt hook qua
    `/hooks`, và lời nhắc R2 của Codex.
 2. Viết theo tài liệu, chưa chạy thử trong Cursor.
-3. Đã thấy trên Antigravity CLI 1.5.23, Windows, session thật: nạp luật, nhắc R1 (context và tiền), nhắc R2, không nạp
-   khi `~/.gemini/GEMINI.md` đã có luật, và không nạp lại khi mở tiếp hội thoại. App và IDE: tài liệu Antigravity ghi
-   có hỗ trợ hook, nhưng hook của plugin này chưa được chạy ở đó nên bảng không ghi.
-4. Đọc database hội thoại `~/.gemini/<app>/conversations/<id>.db`, đủ cả IDE (transcript của IDE không ghi token).
-   Cần Node 22.13 trở lên. Hội thoại đời cũ (file `.pb` mã hoá, log `overview.txt`) không ghi token ở chỗ đọc được.
+3. Đã thấy trong session thật trên Windows. CLI 1.5.23: nạp luật, nhắc R1 (context và tiền) và R2, không nạp khi
+   `~/.gemini/GEMINI.md` đã có luật, không nạp lại khi mở tiếp hội thoại. App: nạp luật, nhắc R1 và R2. IDE: nạp luật;
+   hook trước mỗi lượt gọi chạy và đọc được context, tiền. Lời nhắc trong IDE không ghi "có" vì hội thoại thử ở đó không
+   chạm mốc nào. Việc không nạp trùng luật mới thấy ở CLI.
+4. Đọc database hội thoại `~/.gemini/<app>/conversations/<id>.db`. IDE bản mới chạy agent qua `agy` và lưu chung chỗ
+   với app (`antigravity`); hội thoại của bản IDE trước đó nằm ở `antigravity-ide`, transcript không ghi token nhưng
+   database có. Cần Node 22.13 trở lên. Hội thoại đời cũ (file `.pb` mã hoá, log `overview.txt`) không ghi token ở chỗ đọc được.
 5. Giá API công khai của Google và Anthropic. Không tính tiền: lượt mang tên gộp của chế độ ghép planner với executor, lượt mà database
    không ghi tên hiển thị của model, và lượt chỉ còn trong transcript. Không bảng giá nào nêu các tên đó.
 
@@ -99,6 +101,8 @@ Nếu `~/.codex/AGENTS.md` đã có R1/R2 thì plugin không nạp lại.
 git clone https://github.com/sayonara312/token-rules
 agy plugin install ./token-rules/plugins/token-rules
 ```
+
+Cài một lần dùng cho cả app, CLI và IDE; thoát hẳn app và IDE rồi mở lại để hook được nạp.
 
 Database ghi sau mỗi lượt, nên hook thấy đến lượt gọi liền trước. Lời nhắc được chèn vào context của model (model nói
 lại cho bạn). Tiền gồm cả hội thoại con (subagent). Khi không đọc được database, hook chỉ nhắc theo context từ transcript.
