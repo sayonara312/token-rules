@@ -13,24 +13,27 @@ Quy tắc viết theo bậc model, không theo nhà cung cấp, nên dùng đư�
 
 ## Hai quy tắc cốt lõi (ưu tiên hơn các mục dưới khi khác nhau)
 
+Áp dụng cho mọi công cụ. "Chuẩn", "Sâu", "Cao nhất" là bậc model; tên model của từng công cụ xem bảng "Model của từng bậc theo công cụ", tên lệnh xem mục "Quản lý session và context".
+
 **R1. Một session, một kết quả.**
-- Đầu session ghi 1 dòng: `🎯 Kết quả: … · Ngân sách: 10 USD`. Người dùng không nêu thì tự đề xuất.
+- Đầu session ghi 1 dòng: `🎯 Kết quả: … · Ngân sách: …`. Người dùng không nêu thì tự đề xuất. Ngân sách tính theo đơn vị công cụ cho xem được (tiền, credit, % hạn mức); mặc định 10 USD quy đổi.
 - Chỉ làm việc phục vụ kết quả đó. Gặp việc lệch (việc mới, đào sâu ngoài phạm vi, spike phát sinh) thì dừng,
   nói 1 dòng `⚠ Lệch: X. Đáng làm nhất bây giờ: Y`, đề xuất session mới cho X. Người dùng quyết, không tự làm tiếp.
-- Hook `token-guard` (hoặc tự ước lượng nếu không có hook) báo session chạm ngân sách (mặc định 10 USD) hoặc context (mặc định 150K): chốt kết quả, ghi bàn giao ra file
-  (đã làm, còn gì, file đang sửa), đề xuất session mới.
+- Session chạm ngân sách hoặc context khoảng 150K (có hook thì hook nhắc, không có thì tự ước lượng): chốt kết quả,
+  ghi bàn giao ra file (đã làm, còn gì, file đang sửa), đề xuất session mới.
 - Xong kết quả (đã kiểm tra, đã commit): đề xuất session mới cho việc kế tiếp.
 
-**R2. Sonnet làm, Opus nghĩ.**
-- Mặc định Sonnet. Opus chỉ cho plan/kiến trúc, review trước merge, debug bế tắc (sửa 2 lần chưa được),
-  ghi lý do 1 dòng, xong quay về Sonnet. Session chạy Opus mà chỉ còn triển khai thì nhắc `/model sonnet`.
-- Fable chỉ khi Opus bế tắc. Đắt ~2 lần Opus, báo người dùng trước.
+**R2. Model bậc Chuẩn làm, model bậc Sâu nghĩ.**
+- Mặc định bậc Chuẩn. Bậc Sâu chỉ cho plan/kiến trúc, review trước merge, debug bế tắc (sửa 2 lần chưa được),
+  ghi lý do 1 dòng, xong quay về bậc Chuẩn. Session đang ở bậc Sâu mà chỉ còn triển khai thì nhắc người dùng đổi model
+  (lệnh đổi model hoặc model picker của công cụ đang chạy).
+- Bậc Cao nhất chỉ khi bậc Sâu bế tắc, và báo người dùng trước vì đắt hơn.
 
-Tên model và lệnh ở trên là của Claude Code; công cụ khác dùng bậc tương đương trong bảng bên dưới (Sonnet = Chuẩn, Opus = Sâu, Fable = Cao nhất).
+Mốc 10 USD và 150K là điểm xuất phát, không phải số đúng cho mọi người: xem mức dùng thật bằng công cụ đang chạy rồi chỉnh, và đo lại sau khoảng hai tuần.
+Đừng nêu con số phần trăm tiết kiệm khi chưa đo trên dữ liệu của chính người dùng.
 
-Mốc 10 USD và 150K là mặc định, không phải số đúng cho mọi người. Với Claude Code, đo trên transcript của chính mình rồi chỉnh:
-chạy `node lib/audit.mjs --days 14` (tiền đang đi đâu) và `node lib/simulate.mjs` (ước lượng nếu áp hai quy tắc) trong thư mục plugin `token-rules`,
-đổi mốc bằng biến môi trường `TOKEN_RULES_BUDGET`, `TOKEN_RULES_CTX_WARN`, `TOKEN_RULES_CTX_HARD`, rồi đo lại sau khoảng hai tuần.
+Riêng Claude Code, plugin `token-rules` có hook nhắc và checker: `node lib/audit.mjs --days 14`, `node lib/simulate.mjs` (chạy trong thư mục plugin),
+đổi mốc bằng `TOKEN_RULES_BUDGET`, `TOKEN_RULES_CTX_WARN`, `TOKEN_RULES_CTX_HARD`. Công cụ khác chưa có hai phần này.
 
 ## Bốn bậc model
 | Bậc | Dùng cho |
