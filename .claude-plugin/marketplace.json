@@ -1,0 +1,19 @@
+{
+  "name": "token-rules",
+  "description": "Bớt hao token khi dùng AI agent",
+  "owner": {
+    "name": "Trọng Phan"
+  },
+  "plugins": [
+    {
+      "name": "token-rules",
+      "source": "./plugins/token-rules",
+      "description": "R1 một session một kết quả, R2 Sonnet làm Opus nghĩ: nạp luật đầu session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy Opus"
+    },
+    {
+      "name": "model-selection-rule",
+      "source": "./plugins/model-selection-rule",
+      "description": "Chọn model theo loại công việc và quyết định compact, clear, tạo hay xoá session"
+    }
+  ]
+}

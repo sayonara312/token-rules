@@ -1,0 +1,14 @@
+{
+  "name": "model-selection-rule",
+  "version": "1.0.0",
+  "description": "Chọn model theo loại công việc và quyết định compact, clear, tạo hay xoá session",
+  "author": {
+    "name": "Trọng Phan"
+  },
+  "repository": "https://github.com/sayonara312/token-rules",
+  "license": "MIT",
+  "keywords": [
+    "models",
+    "skills"
+  ]
+}
