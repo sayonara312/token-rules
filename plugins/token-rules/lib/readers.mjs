@@ -1,6 +1,6 @@
 // Hàm đọc một dòng transcript cho từng công cụ. Định dạng của Codex và Antigravity không được cam kết ổn định:
 // dòng không nhận ra thì bỏ qua, hook im lặng chứ không báo số đoán.
-import { callCost } from './audit.mjs';
+import { callCost, ctxOf } from './audit.mjs';
 import { codexCost } from './codex.mjs';
 import { addCall } from './guard.mjs';
 
@@ -10,10 +10,11 @@ export function claudeLine(line, f, st) {
   if (!line.includes('"usage"')) return;
   const j = parse(line);
   const m = j?.message;
-  if (!m?.usage) return;
-  const c = callCost(m.model, m.usage);
-  if (!c) return; // model không có giá (vd <synthetic>) không được tính
-  addCall(st, f, { key: `${m.id ?? ''}|${j.requestId ?? ''}`, cost: c.cost, ctx: c.ctx, model: m.model });
+  // Dòng không phải lượt gọi thật (không có model, hoặc <synthetic>) thì bỏ. Model chưa có giá vẫn tính context.
+  if (!m?.usage || !m.model || m.model.startsWith('<')) return;
+  const cost = callCost(m.model, m.usage)?.cost ?? null;
+  addCall(st, f, { key: `${m.id ?? ''}|${j.requestId ?? ''}`, cost, ctx: ctxOf(m.usage), model: m.model });
+  if (cost == null) f.unpriced = true;
 }
 
 // Codex ghi hai loại: `token_usage_record` (mỗi response một dòng, đủ nhất) và `token_count` (bản cũ chỉ có loại này,
@@ -42,7 +43,7 @@ export function codexLine(line, f, st) {
 }
 
 function addCodexCost(f, field, cost) {
-  if (cost == null) return;
+  if (cost == null) { f.unpriced = true; return; }
   f[field] = (f[field] || 0) + cost;
   f.cost = Math.max(f.recCost || 0, f.tcCost || 0);
   f.priced = true;

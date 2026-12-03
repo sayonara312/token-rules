@@ -7,15 +7,10 @@ import path from 'node:path';
 import os from 'node:os';
 import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
+import { MODELS, MODEL_WARNINGS, familyOf, defaultFamily, priceOf, isUnknown } from './models.mjs';
 
-// [input, output, cacheRead] USD / 1M token. Nguồn: skill claude-api (cache 2026-11-03).
-export const PRICES = {
-  'claude-fable-5-2': [8, 40, 0.2], 'claude-fable-5-1': [10, 50, 1.0], 'claude-fable-5': [10, 50, 1.0],
-  'claude-opus-5-5': [4, 20, 0.2], 'claude-opus-5': [5, 25, 0.5], 'claude-opus-4-8': [5, 25, 0.5],
-  'claude-opus-4-7': [5, 25, 0.5], 'claude-opus-4-6': [5, 25, 0.5],
-  'claude-sonnet-5-5': [2, 10, 0.1], 'claude-sonnet-5': [2, 10, 0.2], 'claude-sonnet-4-6': [3, 15, 0.3],
-  'claude-haiku-5-5': [0.1, 0.5, 0.01], 'claude-haiku-4-5': [1, 5, 0.1],
-};
+// [input, output, cacheRead] USD / 1M token, từ models.json.
+export const PRICES = MODELS.claude.prices;
 export const LIMITS = {
   ctx: 200e3,        // I1 context tối đa mỗi lượt gọi
   prefix: 20e3,      // I2 phần nạp sẵn mỗi lượt
@@ -29,13 +24,13 @@ export const INVARIANTS = {
   I1: `context > ${LIMITS.ctx / 1e3}K`,
   I2: `nạp sẵn > ${LIMITS.prefix / 1e3}K/lượt`,
   I3: `kết quả tool > ${LIMITS.toolResult / 1e3}K nằm lại session chính`,
-  I4: 'Opus ngoài architect/reviewer',
+  I4: `${defaultFamily('claude', 'deep')?.name ?? 'bậc Sâu'} ngoài architect/reviewer`,
   I5: `ghi lại cache > ${LIMITS.rewrite / 1e3}K sau khi nghỉ`,
   I6: 'vượt ngân sách $ đã khai',
   I7: `đọc đầy đủ cùng file > ${LIMITS.fullReads} lần`,
   I8: `session > $${LIMITS.session}`,
 };
-const OPUS_OK = new Set(['architect', 'reviewer']);
+export const DEEP_OK = new Set(['architect', 'reviewer']);
 
 // Ước lượng token của nội dung tool_result. Ảnh ~1.6K; PDF/tài liệu base64 ước theo dung lượng
 // (~2K token mỗi 100KB), vì độ dài chuỗi base64 không phản ánh token thật.
@@ -50,8 +45,10 @@ const blockTokens = (b) => {
 export const tokensOf = (c) =>
   typeof c === 'string' ? c.length / 3.2 : Array.isArray(c) ? c.reduce((a, b) => a + blockTokens(b), 0) : 0;
 
+export const ctxOf = (u) => (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+
 export function callCost(model, u, priceModel = model) {
-  const p = PRICES[priceModel];
+  const p = priceOf('claude', priceModel);
   if (!p) return null;
   const [pi, po, pr] = p;
   const cc = u.cache_creation || {};
@@ -60,7 +57,7 @@ export function callCost(model, u, priceModel = model) {
   const write = (w5 * pi * 1.25 + w1 * pi * 2) / 1e6;
   const read = (u.cache_read_input_tokens || 0) * pr / 1e6;
   const other = ((u.input_tokens || 0) * pi + (u.output_tokens || 0) * po) / 1e6;
-  return { cost: write + read + other, write, pr, ctx: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) };
+  return { cost: write + read + other, write, pr, ctx: ctxOf(u) };
 }
 
 function newViolations() {
@@ -145,10 +142,10 @@ async function scanFile(file, role, s, opts) {
     // I3/I7: kết quả tool vi phạm bị đọc lại ở mỗi lượt sau
     if (liveI3) { s.v.I3.usd += liveI3 * c.pr / 1e6; }
     if (liveI7) { s.v.I7.usd += liveI7 * c.pr / 1e6; }
-    // I4: Opus ngoài architect/reviewer → phần chênh so với giá Sonnet 5.5
-    if (/opus/.test(m.model) && !OPUS_OK.has(agentType)) {
-      const alt = callCost(m.model, m.usage, 'claude-sonnet-5-5');
-      add(s.v, 'I4', Math.max(0, c.cost - alt.cost), where);
+    // I4: model bậc Sâu ngoài architect/reviewer → phần chênh so với giá model tham chiếu
+    if (familyOf('claude', m.model)?.tier === 'deep' && !DEEP_OK.has(agentType)) {
+      const alt = callCost(m.model, m.usage, MODELS.claude.reference);
+      if (alt) add(s.v, 'I4', Math.max(0, c.cost - alt.cost), where);
     }
     // I5: ghi lại cache lớn sau khi nghỉ
     const wTok = m.usage.cache_creation_input_tokens || 0;
@@ -226,7 +223,11 @@ export function report({ total, sessions, inv, unpriced }, { since }) {
     const top = Object.entries(s.v).filter(([k]) => k !== 'I8').sort((a, b) => b[1].usd - a[1].usd).slice(0, 2).map(([k, r]) => `${k} ${$(r.usd)}`).join(', ');
     L.push(`| ${s.project.replace(/^[A-Za-z]--/, '')}/${s.id.slice(0, 8)} | ${$(s.cost)} | ${s.calls} | ${s.first.toISOString().slice(5, 10)}→${s.last.toISOString().slice(5, 10)} | ${top} |`);
   }
-  if (Object.keys(unpriced).length) L.push('', `Model chưa có giá (bỏ qua): ${Object.keys(unpriced).join(', ')}`);
+  const unknown = Object.keys(unpriced).filter((m) => isUnknown('claude', m));
+  const known = Object.keys(unpriced).filter((m) => !unknown.includes(m));
+  if (known.length) L.push('', `Model chưa có giá (bỏ qua): ${known.join(', ')}`);
+  if (unknown.length) L.push('', `Model chưa biết (không đoán bậc, không đoán giá): ${unknown.join(', ')}`);
+  for (const w of MODEL_WARNINGS) L.push('', `Khai model bị bỏ qua: ${w}`);
   return L.join('\n');
 }
 

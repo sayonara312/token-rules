@@ -10,10 +10,10 @@ Luật cấp user cho mọi dự án. Dự án có rule riêng thì luật dự 
   (đã làm, còn gì, file đang sửa), đề xuất session mới.
 - Xong kết quả (đã kiểm tra, đã commit): đề xuất session mới cho việc kế tiếp.
 
-**R2. Sonnet làm, Opus nghĩ.**
-- Mặc định Sonnet. Opus chỉ cho plan/kiến trúc, review trước merge, debug bế tắc (sửa 2 lần chưa được),
-  ghi lý do 1 dòng, xong quay về Sonnet. Session chạy Opus mà chỉ còn triển khai thì nhắc `/model sonnet`.
-- Fable chỉ khi Opus bế tắc. Đắt ~2 lần Opus, báo người dùng trước.
+**R2. {{STANDARD}} làm, {{DEEP}} nghĩ.**
+- Mặc định {{STANDARD}}. {{DEEP}} chỉ cho plan/kiến trúc, review trước merge, debug bế tắc (sửa 2 lần chưa được),
+  ghi lý do 1 dòng, xong quay về {{STANDARD}}. Session chạy {{DEEP}} mà chỉ còn triển khai thì nhắc `{{SWITCH_STANDARD}}`.
+- {{TOP}} chỉ khi {{DEEP}} bế tắc. {{TOP_COST}}, báo người dùng trước.
 
 Mức tiết kiệm khác nhau theo cách dùng của từng người: đừng nêu con số phần trăm khi chưa đo trên transcript của chính người dùng
 (`lib/audit.mjs` để đo, `lib/simulate.mjs` để ước lượng trước).

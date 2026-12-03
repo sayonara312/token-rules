@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const OPUS_MIN_CALLS = 20;
+const R2_MIN_CALLS = 20;
 export const STATE_DIR = process.env.TOKEN_GUARD_STATE_DIR || path.join(os.tmpdir(), 'token-guard');
 
 const blank = () => ({ offset: 0, cost: 0, keys: [] });
@@ -54,7 +54,7 @@ export function addCall(st, f, { key, cost, ctx, model }) {
 /**
  * Nhắc đúng một lần mỗi khi tình hình xấu thêm một bậc.
  * @param opts.showZeroCost  hiện "$0" khi chưa tính được tiền (Claude). Công cụ khác chỉ hiện $ khi model có giá.
- * @param opts.r2            { test: RegExp tên model bậc đắt, note, user } hoặc null nếu công cụ không xét R2.
+ * @param opts.r2            { test: RegExp tên model bậc đắt, message(model) → { note, user } } hoặc null nếu không xét R2.
  */
 export function evaluate(st, T, { showZeroCost = false, r2 = null } = {}) {
   const files = Object.values(st.files);
@@ -66,15 +66,20 @@ export function evaluate(st, T, { showZeroCost = false, r2 = null } = {}) {
   const user = [];
   if (level > st.level) {
     st.level = level;
-    const money = showZeroCost || files.some((f) => f.priced) ? `~$${cost.toFixed(0)} quy đổi, ` : '';
+    // Có lượt không tính được tiền: không hiện "$0", và ghi rõ tổng đang thiếu.
+    const priced = files.some((f) => f.priced);
+    const unpriced = files.some((f) => f.unpriced);
+    const partial = priced && unpriced ? ' (chưa gồm model không có giá)' : '';
+    const money = priced || (showZeroCost && !unpriced) ? `~$${cost.toFixed(0)} quy đổi${partial}, ` : '';
     const s = `session ${money}context ~${Math.round(ctx / 1e3)}K`;
     notes.push(`token-guard R1: ${s}. Chốt kết quả đang làm, ghi bàn giao ra file (đã làm, còn gì, file đang sửa) và đề xuất người dùng mở session mới cho phần còn lại. Nói việc này ở đầu câu trả lời, 1 dòng, rồi mới làm tiếp yêu cầu.`);
     user.push(`⚠ ${s}: nên chốt và mở session mới.`);
   }
-  if (r2 && !st.r2 && r2.test.test(st.model || '') && (st.mainCalls || 0) >= OPUS_MIN_CALLS) {
+  if (r2 && !st.r2 && r2.test.test(st.model || '') && (st.mainCalls || 0) >= R2_MIN_CALLS) {
     st.r2 = true;
-    notes.push(r2.note);
-    user.push(r2.user);
+    const m = r2.message(st.model);
+    notes.push(m.note);
+    user.push(m.user);
   }
   return notes.length ? { note: notes.join('\n'), user: user.join(' ') } : null;
 }
