@@ -52,6 +52,17 @@ test('Codex guard: counts each call once from both record kinds and warns on con
   assert.equal(st.mainCalls, 1);
 });
 
+test('Codex guard: the \\\\?\\ form of a transcript path is the same file, not a second one', { skip: process.platform !== 'win32' }, () => {
+  const u = usage(160e3, 100e3);
+  const { file } = rollout([turn('gpt-6-sol'), count(u, u)]);
+  const state = tmp();
+  check({ session_id: 'c', transcript_path: file }, state);
+  check({ session_id: 'c', transcript_path: `\\\\?\\${file}` }, state);
+  const st = JSON.parse(fs.readFileSync(path.join(state, 'c.json'), 'utf8'));
+  assert.deepEqual(Object.keys(st.files), [file]);
+  assert.equal(st.files[file].cost, codexCost('gpt-6-sol', u));
+});
+
 test('Codex guard: unpriced model warns on context without inventing a dollar figure', () => {
   const u = usage(160e3);
   const { file } = rollout([turn('some-new-model'), count(u, u)]);

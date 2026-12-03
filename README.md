@@ -16,7 +16,9 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 | Đo token từ log trên máy | có | có | không | app và CLI |
 | Quy ra tiền | có | model có giá công khai | không | không |
 
-1. Đã kiểm việc cài đặt (Codex: cả việc nhận hook); chưa kiểm hook chạy trong một session thật.
+1. Đã thấy cả hai hook (đầu session, trước prompt) chạy trong session CLI thật trên Windows: Codex CLI 0.167 alpha
+   (với model giả chạy trên máy, bỏ qua bước trust bằng cờ chỉ dùng để thử) và Antigravity CLI 1.5.15. Chưa thử:
+   app Codex, app Antigravity, duyệt hook qua `/hooks`, và lời nhắc R2.
 2. Viết theo tài liệu, chưa chạy thử trong Cursor.
 3. Chỉ nhắc theo context và model. Bản IDE không ghi token nên không nhắc được.
 

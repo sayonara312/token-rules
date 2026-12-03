@@ -19,6 +19,8 @@ export function loadState(sid, stateDir = STATE_DIR) {
 
 // Chỉ đọc phần mới từ lần trước. `main` đánh dấu transcript chính (context và model lấy từ đây).
 export function readNew(file, st, onLine, main = false) {
+  // Codex đưa cùng một transcript lúc có lúc không có tiền tố \\?\ (khi resume): coi là một, tránh đếm hai lần.
+  file = file.replace(/^\\\\\?\\(?=[A-Za-z]:)/, '');
   const f = (st.files[file] ??= blank());
   if (main) f.main = true;
   let fd;
