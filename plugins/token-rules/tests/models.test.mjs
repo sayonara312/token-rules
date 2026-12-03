@@ -98,6 +98,17 @@ test('a declared family and price show up in the injected rules and in the money
   assert.match(guards.claude('claude-zephyr-1', 1000, e), /\$20 quy đổi, /);
 });
 
+test('a declared long-prompt tier applies; redeclaring a price drops the built-in tier; a bad tier warns', () => {
+  const claude = (o) => loadModels({ TOKEN_RULES_MODELS: JSON.stringify({ claude: o }) });
+  const tier = { over: 5, prices: [3, 3, 3] };
+  assert.deepEqual(claude({ prices: { 'claude-zephyr-1': [1, 1, 1] }, longPrompt: { 'claude-zephyr-1': tier } }).data.claude.longPrompt['claude-zephyr-1'], tier);
+  const model = Object.keys(MODELS.claude.longPrompt)[0];
+  assert.equal(claude({ prices: { [model]: [1, 1, 1] } }).data.claude.longPrompt[model], undefined);
+  const bad = claude({ longPrompt: { [model]: { over: 5, prices: [1] } } });
+  assert.equal(bad.warnings.length, 1);
+  assert.deepEqual(bad.data.claude.longPrompt[model], MODELS.claude.longPrompt[model]);
+});
+
 test('a known family without a price does not borrow the older price', () => {
   assert.equal(familyOf('claude', 'claude-opus-9-9').tier, 'deep');
   const msg = guards.claude('claude-opus-9-9', 160e3, env());
@@ -176,10 +187,16 @@ test('the skill tier table matches models.json', () => {
 });
 
 test('the skill price table matches models.json', () => {
-  const rows = table('### Giá model Claude').filter((r) => !r[0].includes('>'));
-  assert.equal(rows.length, 4);
+  const rows = table('### Giá model Claude');
+  assert.equal(rows.length, 5);
+  const long = [];
   for (const [label, ...cells] of rows) {
     const id = `claude-${label.replace(/ \(.*/, '').toLowerCase().replace(/[ .]/g, '-')}`;
-    assert.deepEqual(MODELS.claude.prices[id], cells.map((c) => Number.parseFloat(c)), label);
+    const [, side, k] = /\(prompt ([≤>])(\d+)K\)/.exec(label) ?? [];
+    const prices = cells.map((c) => Number.parseFloat(c));
+    if (k) assert.equal(MODELS.claude.longPrompt[id]?.over, k * 1000, label);
+    if (side === '>') { long.push(id); assert.deepEqual(MODELS.claude.longPrompt[id].prices, prices, label); }
+    else assert.deepEqual(MODELS.claude.prices[id], prices, label);
   }
+  assert.deepEqual(Object.keys(MODELS.claude.longPrompt), long);
 });

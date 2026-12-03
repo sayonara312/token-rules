@@ -137,11 +137,14 @@ Bậc: `light`, `standard`, `deep`, `top`.
 
 ```json
 { "claude": { "families": { "newfamily": "deep" },
-              "prices": { "claude-newfamily-1": [4, 20, 0.2] } } }
+              "prices": { "claude-newfamily-1": [4, 20, 0.2] },
+              "longPrompt": { "claude-newfamily-1": { "over": 100000, "prices": [8, 30, 0.4] } } } }
 ```
 
 Giá là USD / 1M token, thứ tự cột ghi ở `priceColumns`. Họ tự khai được xét trước họ có sẵn, và được nêu tên
-trong luật và câu nhắc cho bậc của nó. Khai sai thì phần sai bị bỏ qua; checker in lý do.
+trong luật và câu nhắc cho bậc của nó.
+`longPrompt` (chỉ `claude`, không bắt buộc): lượt gọi có prompt dài hơn `over` token, tính cả đọc và ghi cache,
+được tính toàn bộ theo giá này. Khai lại giá của model có sẵn thì bậc dài có sẵn của nó bị bỏ, cần thì khai lại. Khai sai thì phần sai bị bỏ qua; checker in lý do.
 
 Giới hạn:
 
@@ -149,7 +152,7 @@ Giới hạn:
 - Công cụ đổi cách đặt tên đến mức tên họ không còn đứng riêng (viết dính liền, viết hoa, đổi sang mã nội bộ)
   thì model thành "chưa biết" cho tới khi được khai.
 - Model tham chiếu để tính phần chênh của R2 (`claude.reference`) không tự chuyển sang bản mới.
-- Cách tính tiền (hệ số ghi cache, phụ thu context dài) nằm trong code: công cụ đổi cách tính thì phải sửa code.
+- Cách tính tiền (hệ số ghi cache, phụ thu context dài của Codex) nằm trong code: công cụ đổi cách tính thì phải sửa code.
 - Mô tả plugin và bảng trong skill `model-selection-rule` là chữ tĩnh, không đọc phần tự khai.
 
 ## Tự đo trước khi tin

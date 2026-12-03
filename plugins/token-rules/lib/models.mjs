@@ -49,11 +49,18 @@ function merge(data, extra, warnings) {
       else warnings.push(`${tool}.families "${name}": bậc phải là ${Object.keys(data.tierNames).join(', ')}`);
     }
     to.families = { ...families, ...Object.fromEntries(Object.entries(to.families).filter(([k]) => !Object.hasOwn(families, k))) };
+    const n = to.priceColumns?.length;
+    const valid = (price) => n && Array.isArray(price) && price.length === n && price.every((x) => Number.isFinite(x) && x >= 0);
+    const need = n ? `cần ${n} số (${to.priceColumns?.join(', ')})` : 'công cụ này không tính tiền';
     for (const [model, price] of Object.entries(isObject(from.prices) ? from.prices : {})) {
-      const n = to.priceColumns?.length;
-      if (n && Array.isArray(price) && price.length === n && price.every((x) => Number.isFinite(x) && x >= 0)) {
+      if (valid(price)) {
         to.prices = { [model]: price, ...Object.fromEntries(Object.entries(to.prices).filter(([k]) => k !== model)) };
-      } else warnings.push(`${tool}.prices "${model}": ${n ? `cần ${n} số (${to.priceColumns.join(', ')})` : 'công cụ này không tính tiền'}`);
+        delete to.longPrompt?.[model]; // giá tự khai không đi kèm bậc dài của giá cũ
+      } else warnings.push(`${tool}.prices "${model}": ${need}`);
+    }
+    for (const [model, long] of Object.entries(isObject(from.longPrompt) ? from.longPrompt : {})) {
+      if (to.longPrompt && Number.isFinite(long?.over) && long.over > 0 && valid(long.prices)) to.longPrompt[model] = long;
+      else warnings.push(`${tool}.longPrompt "${model}": ${to.longPrompt ? `cần "over" > 0 và "prices", ${need}` : 'công cụ này không có bậc giá theo độ dài prompt'}`);
     }
     if (typeof from.reference === 'string') to.reference = from.reference;
     if (typeof from.switch === 'string') to.switch = from.switch;
@@ -85,9 +92,12 @@ export function defaultFamily(tool, tier) {
   return hit ? family(...hit) : null;
 }
 
-export const priceOf = (tool, model) => {
-  const prices = MODELS[tool].prices;
-  return prices && Object.hasOwn(prices, model) ? prices[model] : null;
+// promptTokens vượt mốc "over" của model thì cả lượt gọi tính theo giá bậc dài.
+export const priceOf = (tool, model, promptTokens = 0) => {
+  const { prices, longPrompt } = MODELS[tool];
+  if (!prices || !Object.hasOwn(prices, model)) return null;
+  const long = longPrompt && Object.hasOwn(longPrompt, model) ? longPrompt[model] : null;
+  return long && promptTokens > long.over ? long.prices : prices[model];
 };
 
 // Có giá nhưng chưa xếp bậc vẫn là model đã biết. Dòng như <synthetic> không phải model.

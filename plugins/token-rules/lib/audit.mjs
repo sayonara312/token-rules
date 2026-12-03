@@ -48,7 +48,8 @@ export const tokensOf = (c) =>
 export const ctxOf = (u) => (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
 
 export function callCost(model, u, priceModel = model) {
-  const p = priceOf('claude', priceModel);
+  // Độ dài prompt (để chọn bậc giá) gồm cả token đọc và ghi cache.
+  const p = priceOf('claude', priceModel, ctxOf(u));
   if (!p) return null;
   const [pi, po, pr] = p;
   const cc = u.cache_creation || {};

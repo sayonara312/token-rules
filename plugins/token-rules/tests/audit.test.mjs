@@ -95,6 +95,20 @@ test('I4 charges Opus outside architect/reviewer as the Sonnet price gap', async
   assert.ok(Math.abs(r.inv.I4.usd - 2 * gap) < 1e-9);
 });
 
+test('a prompt over the long tier threshold, cache reads and writes included, is priced higher as a whole', () => {
+  const u = (extra) => ({ input_tokens: 10e3, output_tokens: 1000, cache_read_input_tokens: 60e3, cache_creation_input_tokens: 30e3 + extra });
+  const at = callCost('claude-haiku-5-5', u(0));   // đúng 100.000
+  const over = callCost('claude-haiku-5-5', u(1)); // 100.001
+  const usd = (pi, po, pr, w) => (10e3 * pi + 1000 * po + 60e3 * pr + w * pi * 1.25) / 1e6;
+  assert.equal(at.ctx, 100e3);
+  assert.ok(Math.abs(at.cost - usd(0.1, 0.5, 0.01, 30e3)) < 1e-12);
+  assert.equal(at.pr, 0.01);
+  assert.ok(Math.abs(over.cost - usd(0.5, 2.5, 0.05, 30e3 + 1)) < 1e-12);
+  assert.equal(over.pr, 0.05);
+  // Giá tham chiếu quyết định bậc, không phải tên model của lượt gọi.
+  assert.equal(callCost('x', u(1), 'claude-haiku-5-5').cost, over.cost);
+});
+
 test('I5 flags a large cache rewrite after idle, not a quick one', async () => {
   const r = await audit({ root: fixture([call(0), call(2, { write: 80e3 }), call(20, { write: 80e3 }), call(21, { write: 10e3 })]) });
   assert.equal(r.inv.I5.n, 1);
