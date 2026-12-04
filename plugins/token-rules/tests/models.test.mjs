@@ -147,8 +147,9 @@ test('no model family name outside models.json, the skill and the tests', () => 
   // bản stub còn lại của plugin cũ cũng vậy.
   const moved = [
     'agents/', 'config/routing\\.json$', 'lib/routing\\.mjs$', '\\.claude-plugin/plugin\\.json$', 'scripts/doctor\\.mjs$',
-    'hooks/(routing-session-start|main-model|model-context|subagent-model|tool-counter)\\.mjs$',
-    'rules/claude-code\\.md$', 'skills/setup-ide/template/',
+    'hooks/(main-model|model-context|subagent-model|tool-counter)\\.mjs$', 'skills/setup-ide/template/',
+    // Sinh từ models.json và config/routing.json bằng scripts/build.mjs.
+    'skills/model-selection-rule/references/',
   ].join('|');
   const allowed = new RegExp(`(^|/)(models\\.json$|SKILL\\.md$|tests/)|^plugins/nura-setup-ide/|^plugins/token-rules/(${moved})`);
   const skip = new Set(['.git', '.claude', 'node_modules']);
@@ -159,7 +160,8 @@ test('no model family name outside models.json, the skill and the tests', () => 
   assert.deepEqual(hits, []);
 });
 
-const skill = fs.readFileSync(path.join(repo, 'plugins/token-rules/skills/model-selection-rule/SKILL.md'), 'utf8').replace(/\r/g, '');
+// Hai bảng nằm ở references/models.md của skill, sinh từ models.json.
+const skill = fs.readFileSync(path.join(repo, 'plugins/token-rules/skills/model-selection-rule/references/models.md'), 'utf8').replace(/\r/g, '');
 // Các dòng dữ liệu của bảng đầu tiên sau một tiêu đề.
 function table(heading) {
   const lines = skill.slice(skill.indexOf(heading)).split('\n');

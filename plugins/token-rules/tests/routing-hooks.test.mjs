@@ -282,21 +282,22 @@ test('model-context: lượt đầu chưa có model → giữ câu cũ, không g
 // ---------- (d) session-start ----------
 
 function sessionStart(env, cwd = tmp(), source = 'startup') {
-  return runHook('routing-session-start.mjs', { session_id: 's1', cwd, source, hook_event_name: 'SessionStart' }, baseEnv({ CLAUDE_PLUGIN_DATA: tmp(), ...env }));
+  return runHook('session-start.mjs', { session_id: 's1', cwd, source, hook_event_name: 'SessionStart' }, baseEnv({ CLAUDE_PLUGIN_DATA: tmp(), ...env }));
 }
 
-test('session-start: desktop → nhắc opusplan trong settings.json không có tác dụng', () => {
+test('session-start: desktop → dặn đặt model cho session con, không còn opusplan', () => {
   const out = sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' });
   const c = ctx(out);
-  assert.match(c, /opusplan trong settings\.json không có tác dụng/);
+  assert.match(c, /Desktop: session con để code đặt `sonnet`, chỉ đọc đặt `haiku`/);
+  assert.doesNotMatch(c, /opusplan/);
   assert.match(out.systemMessage, /app: desktop/);
   assert.match(out.systemMessage, /profile: default \(mặc định\)/);
   assert.doesNotMatch(c, /Dự án dùng profile critical/);
 });
 
-test('session-start: cli → nhắc /model', () => {
+test('session-start: cli → không có dòng theo app', () => {
   const out = sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'cli' });
-  assert.match(ctx(out), /đổi bằng \/model/);
+  assert.doesNotMatch(ctx(out), /opusplan|\/model|Desktop:|Session cloud/);
   assert.match(out.systemMessage, /app: cli/);
 });
 
@@ -312,13 +313,13 @@ test('session-start: dự án profile critical → reviewer bắt buộc + trạ
   assert.match(ctx(out), /Dự án dùng profile critical/);
   assert.match(out.systemMessage, /profile: critical \(dự án\)/);
   // tầng vừa = opus khác mặc định sonnet → dặn truyền model
-  assert.match(ctx(out), /`token-rules:implementer`, truyền tham số `model: "opus"`/);
+  assert.match(ctx(out), /truyền khác mặc định: implementer model=opus/);
 });
 
 test('session-start: truyền model so với mặc định của agent bằng tiers hiệu lực', () => {
   const out = sessionStart({ CLAUDE_PLUGIN_OPTION_MODEL_STRONG: 'sonnet' });
-  assert.match(ctx(out), /`token-rules:architect`, truyền tham số `model: "sonnet"`/);
-  assert.doesNotMatch(ctx(out), /`token-rules:code-finder`, truyền/);
+  assert.match(ctx(out), /truyền khác mặc định: .*architect model=sonnet/);
+  assert.doesNotMatch(ctx(out), /code-finder model=/);
 });
 
 test('session-start: file dự án hỏng → vẫn chạy, status có cảnh báo; resume không nạp context', () => {
@@ -436,16 +437,16 @@ test('agents/*.md: implementer medium, reviewer opus; còn lại giữ nguyên',
   assert.match(readFileSync(join(PLUGIN, 'skills', 'setup-ide', 'template', '.claude', 'agents', 'implementer.md'), 'utf8'), /^effort: medium\r?$/m);
 });
 
-test('session-start: có khối Model + effort theo loại việc, tổng ≤ 9500 ký tự', () => {
+test('bảng Model + effort theo loại việc ở references, không nạp đầu session; tổng ≤ 9500 ký tự', () => {
   const c = ctx(sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }));
-  assert.match(c, /## Model \+ effort theo loại việc/);
-  assert.match(c, /- implementer: mặc định sonnet\/medium · haiku\/low: đổi tên/);
-  assert.match(c, /- reviewer: mặc định opus\/high/);
-  assert.match(c, /truyền `model` và `effort` theo loại việc/);
+  assert.doesNotMatch(c, /Model \+ effort theo loại việc/);
+  const ref = readFileSync(join(PLUGIN, 'skills', 'model-selection-rule', 'references', 'models.md'), 'utf8');
+  assert.match(ref, /\| implementer \| sonnet\/medium \| haiku\/low: đổi tên/);
+  assert.match(ref, /\| reviewer \| opus\/high \|/);
   assert.ok(c.length <= 9500, `độ dài ${c.length}`);
   const crit = ctx(sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, projectWith({ profile: 'critical' })));
   assert.ok(crit.length <= 9500, `độ dài ${crit.length}`);
-  assert.match(crit, /- reviewer: mặc định opus\/xhigh/);
+  assert.match(crit, /reviewer effort=xhigh/);
 });
 
 test('model-context: tìm hiểu trên mạng → không gợi ý code-finder; tìm file → có khớp', () => {

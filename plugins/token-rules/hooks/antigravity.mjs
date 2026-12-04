@@ -15,7 +15,7 @@ try {
   const input = starting ? {} : JSON.parse(raw.replace(/^\uFEFF/, ''));
   // Antigravity chạy hook trong thư mục plugin và không đưa cwd: không có lớp cấu hình theo dự án.
   const settings = loadSettings(input.cwd, process.env, 'antigravity');
-  if (starting) text = settings.rules ? rulesText('antigravity', process.env, settings.thresholds) : null;
+  if (starting) text = settings.rules ? rulesText('antigravity', process.env, settings.thresholds, { guard: settings.guard }) : null;
   else if (settings.guard && input.conversationId && input.transcriptPath) {
     const { st, save } = loadState(input.conversationId);
     track(st, input.conversationId, input.transcriptPath);
