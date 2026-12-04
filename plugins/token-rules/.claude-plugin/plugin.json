@@ -48,21 +48,21 @@
     "model_cheap": {
       "type": "string",
       "title": "Model tầng rẻ (code-finder)",
-      "description": "Tìm code, đọc log, chạy test. auto = mặc định (haiku).",
+      "description": "Tìm code, đọc log, chạy test. auto = mặc định (model bậc Nhẹ).",
       "options": ["auto", "haiku", "sonnet", "opus"],
       "default": "auto"
     },
     "model_mid": {
       "type": "string",
       "title": "Model tầng vừa (implementer, reviewer diff nhỏ)",
-      "description": "Viết code + test theo brief. auto = mặc định (sonnet).",
+      "description": "Viết code + test theo brief. auto = mặc định (model bậc Chuẩn).",
       "options": ["auto", "haiku", "sonnet", "opus"],
       "default": "auto"
     },
     "model_strong": {
       "type": "string",
       "title": "Model tầng mạnh (architect, reviewer)",
-      "description": "Plan, kiến trúc, review. auto = mặc định (opus); hết quota thì hạ xuống sonnet.",
+      "description": "Plan, kiến trúc, review. auto = mặc định (model bậc Sâu); hết quota thì hạ một bậc.",
       "options": ["auto", "haiku", "sonnet", "opus", "fable"],
       "default": "auto"
     }

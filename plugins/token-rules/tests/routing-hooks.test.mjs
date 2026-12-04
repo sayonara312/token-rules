@@ -15,7 +15,7 @@ const OPUS = FIX('transcript-opus.jsonl');
 const SONNET = FIX('transcript-sonnet.jsonl');
 const EMPTY = FIX('transcript-empty.jsonl');
 
-const { loadConfig, modelFamily, detectApp, lastMainModel, classifyPrompt, loadRouting, routeFor, effortFor } =
+const { loadConfig, modelFamily, detectApp, lastMainModel, classifyPrompt, loadRouting, routeFor, effortFor, tierOfModel, isExpensive } =
   await import(pathToFileURL(join(PLUGIN, 'lib', 'routing.mjs')).href);
 
 const pick = (r) => ({ tier: r.tier, model: r.model, effort: r.effort });
@@ -51,19 +51,19 @@ function projectWith(content) {
 test('loadConfig: chỉ preset default', () => {
   const c = loadConfig(tmp(), {});
   assert.equal(c.profile, 'default');
-  assert.deepEqual(c.tiers, { cheap: 'haiku', mid: 'sonnet', strong: 'opus' });
+  assert.deepEqual(c.tiers, { light: 'haiku', standard: 'sonnet', deep: 'opus', top: 'fable' });
   assert.deepEqual(c.nudge, { maxSelfEdits: 3, maxSelfSearches: 8 });
   assert.equal(c.requireReview, false);
-  assert.deepEqual(c.sources, { profile: 'mặc định', cheap: 'mặc định', mid: 'mặc định', strong: 'mặc định', effort: 'mặc định' });
+  assert.deepEqual(c.sources, { profile: 'mặc định', light: 'mặc định', standard: 'mặc định', deep: 'mặc định', top: 'mặc định', effort: 'mặc định' });
   assert.equal(c.error, undefined);
 });
 
 test('loadConfig: userConfig (env) đè preset', () => {
   const c = loadConfig(tmp(), { CLAUDE_PLUGIN_OPTION_MODEL_STRONG: 'sonnet', CLAUDE_PLUGIN_OPTION_MODEL_CHEAP: ' ' });
-  assert.equal(c.tiers.strong, 'sonnet');
-  assert.equal(c.sources.strong, 'máy');
-  assert.equal(c.tiers.cheap, 'haiku');
-  assert.equal(c.sources.cheap, 'mặc định');
+  assert.equal(c.tiers.deep, 'sonnet');
+  assert.equal(c.sources.deep, 'máy');
+  assert.equal(c.tiers.light, 'haiku');
+  assert.equal(c.sources.light, 'mặc định');
 });
 
 test('loadConfig: dự án profile small + tiers riêng đè userConfig', () => {
@@ -71,10 +71,10 @@ test('loadConfig: dự án profile small + tiers riêng đè userConfig', () => 
   const c = loadConfig(dir, { CLAUDE_PLUGIN_OPTION_MODEL_MID: 'opus', CLAUDE_PLUGIN_OPTION_MODEL_STRONG: 'opus' });
   assert.equal(c.profile, 'small');
   assert.equal(c.sources.profile, 'dự án');
-  assert.equal(c.tiers.strong, 'sonnet'); // preset small thắng userConfig
-  assert.equal(c.tiers.mid, 'sonnet');    // preset small thắng userConfig opus
-  assert.equal(c.tiers.cheap, 'sonnet');  // key riêng của dự án
-  assert.equal(c.sources.cheap, 'dự án');
+  assert.equal(c.tiers.deep, 'sonnet'); // preset small thắng userConfig
+  assert.equal(c.tiers.standard, 'sonnet');    // preset small thắng userConfig opus
+  assert.equal(c.tiers.light, 'sonnet');  // key riêng của dự án
+  assert.equal(c.sources.light, 'dự án');
   assert.equal(c.nudge.maxSelfEdits, 7);
   assert.equal(c.nudge.maxSelfSearches, 12);
 });
@@ -83,15 +83,15 @@ test('loadConfig: dự án chỉ có tiers (không profile) vẫn giữ userConf
   const dir = projectWith({ tiers: { strong: 'fable' } });
   const c = loadConfig(dir, { CLAUDE_PLUGIN_OPTION_MODEL_MID: 'opus' });
   assert.equal(c.profile, 'default');
-  assert.equal(c.tiers.strong, 'fable');
-  assert.equal(c.tiers.mid, 'opus');
-  assert.equal(c.sources.mid, 'máy');
+  assert.equal(c.tiers.deep, 'fable');
+  assert.equal(c.tiers.standard, 'opus');
+  assert.equal(c.sources.standard, 'máy');
 });
 
 test('loadConfig: profile critical', () => {
   const c = loadConfig(projectWith({ profile: 'critical' }), {});
   assert.equal(c.requireReview, true);
-  assert.equal(c.tiers.mid, 'opus');
+  assert.equal(c.tiers.standard, 'opus');
   assert.equal(c.nudge.maxSelfEdits, 2);
 });
 
@@ -99,7 +99,23 @@ test('loadConfig: file dự án hỏng JSON → bỏ qua và có error', () => {
   const c = loadConfig(projectWith('{ không phải json'), { CLAUDE_PLUGIN_OPTION_MODEL_MID: 'opus' });
   assert.ok(c.error, 'phải có error');
   assert.equal(c.profile, 'default');
-  assert.equal(c.tiers.mid, 'opus');
+  assert.equal(c.tiers.standard, 'opus');
+});
+
+test('loadConfig: "tiers" nhận tên bậc mới và khoá cũ; khoá theo tên bậc thắng khoá cũ', () => {
+  const old = loadConfig(projectWith({ tiers: { cheap: 'sonnet', mid: 'opus', strong: 'fable' } }), {});
+  assert.deepEqual(old.tiers, { light: 'sonnet', standard: 'opus', deep: 'fable', top: 'fable' });
+  const both = loadConfig(projectWith({ tiers: { mid: 'opus', standard: 'haiku', deep: 'standard', top: 'deep' } }), {});
+  assert.deepEqual(both.tiers, { light: 'haiku', standard: 'haiku', deep: 'sonnet', top: 'opus' });
+  assert.equal(both.sources.top, 'dự án');
+  const option = loadConfig(tmp(), { CLAUDE_PLUGIN_OPTION_MODEL_MID: 'deep' });
+  assert.deepEqual([option.tiers.standard, option.sources.standard], ['opus', 'máy']);
+});
+
+test('tier của model theo models.json; bản mới cùng họ vẫn nhận ra, model lạ thì không', () => {
+  assert.deepEqual(['claude-haiku-9', 'claude-sonnet-9', 'claude-opus-9', 'claude-fable-9', 'mystery', null].map(tierOfModel),
+    ['light', 'standard', 'deep', 'top', null, null]);
+  assert.deepEqual(['claude-sonnet-9', 'claude-opus-9', 'claude-fable-9', 'mystery'].map((m) => isExpensive(m)), [false, true, true, false]);
 });
 
 test('modelFamily / detectApp / classifyPrompt', () => {
@@ -114,25 +130,25 @@ test('modelFamily / detectApp / classifyPrompt', () => {
   assert.equal(detectApp({ CLAUDE_CODE_ENTRYPOINT: 'sdk-ts' }), 'sdk-ts');
   assert.equal(detectApp({}), 'unknown');
   const kw = loadRouting().taskKeywords;
-  assert.equal(classifyPrompt('Tìm file cấu hình ở đâu', kw), 'cheap');
-  assert.equal(classifyPrompt('Lên KIẾN TRÚC cho module X', kw), 'strong');
-  assert.equal(classifyPrompt('fix lỗi đăng nhập', kw), 'mid');
-  assert.equal(classifyPrompt('tìm chỗ cần fix và review lại', kw), 'strong'); // strong > mid > cheap
+  assert.equal(classifyPrompt('Tìm file cấu hình ở đâu', kw), 'light');
+  assert.equal(classifyPrompt('Lên KIẾN TRÚC cho module X', kw), 'deep');
+  assert.equal(classifyPrompt('fix lỗi đăng nhập', kw), 'standard');
+  assert.equal(classifyPrompt('tìm chỗ cần fix và review lại', kw), 'deep'); // strong > mid > cheap
   assert.equal(classifyPrompt('cảm ơn nhé', kw), null);
   assert.equal(classifyPrompt('giải thích logic này', kw), null); // "log" không khớp trong "logic"
   assert.equal(classifyPrompt('tìm hiểu trên mạng xem', kw), null); // exclude: không cheap
   assert.equal(classifyPrompt('tìm file docs ở đâu', kw), null);
-  assert.equal(classifyPrompt('research cách fix lỗi này', kw), 'mid'); // exclude chỉ chặn cheap
+  assert.equal(classifyPrompt('research cách fix lỗi này', kw), 'standard'); // exclude chỉ chặn cheap
   assert.equal(classifyPrompt('tìm file rồi fix lỗi', kw), null); // mid + cheap nhập nhằng
-  assert.equal(classifyPrompt('xem log lỗi', kw), 'cheap');
-  assert.equal(classifyPrompt('phân loại 500 ticket', kw), 'cheap');
-  assert.equal(classifyPrompt('gắn tag cho bài viết', kw), 'cheap');
-  assert.equal(classifyPrompt('trích xuất email từ file', kw), 'cheap');
-  assert.equal(classifyPrompt('phân tích BA cho tính năng X', kw), 'strong');
-  assert.equal(classifyPrompt('tìm root cause lỗi timeout', kw), 'strong');
-  assert.equal(classifyPrompt('viết tài liệu hướng dẫn', kw), 'mid');
-  assert.equal(classifyPrompt('tóm tắt cuộc họp', kw), 'mid');
-  assert.equal(classifyPrompt('tìm file docs chính thức rồi tóm tắt', kw), 'mid'); // exclude chỉ chặn cheap
+  assert.equal(classifyPrompt('xem log lỗi', kw), 'light');
+  assert.equal(classifyPrompt('phân loại 500 ticket', kw), 'light');
+  assert.equal(classifyPrompt('gắn tag cho bài viết', kw), 'light');
+  assert.equal(classifyPrompt('trích xuất email từ file', kw), 'light');
+  assert.equal(classifyPrompt('phân tích BA cho tính năng X', kw), 'deep');
+  assert.equal(classifyPrompt('tìm root cause lỗi timeout', kw), 'deep');
+  assert.equal(classifyPrompt('viết tài liệu hướng dẫn', kw), 'standard');
+  assert.equal(classifyPrompt('tóm tắt cuộc họp', kw), 'standard');
+  assert.equal(classifyPrompt('tìm file docs chính thức rồi tóm tắt', kw), 'standard'); // exclude chỉ chặn cheap
   assert.equal(classifyPrompt('find the bug, tìm cho tôi', kw), null); // đã bỏ từ đơn "tìm"/"find"
 });
 
@@ -361,25 +377,25 @@ test('effortFor: architect / reviewer', () => {
 
 test('routeFor: tầng + model thật + effort', () => {
   const cfg = loadConfig(tmp(), {});
-  assert.deepEqual(pick(routeFor('implementer', 'đổi tên biến x', cfg)), { tier: 'cheap', model: 'haiku', effort: 'low' });
-  assert.deepEqual(pick(routeFor('implementer', 'sửa bug race condition', cfg)), { tier: 'mid', model: 'sonnet', effort: 'high' });
-  assert.deepEqual(pick(routeFor('implementer', 'làm tính năng mới', cfg)), { tier: 'mid', model: 'sonnet', effort: 'medium' });
-  assert.deepEqual(pick(routeFor('reviewer', 'review nhanh diff nhỏ', cfg)), { tier: 'mid', model: 'sonnet', effort: 'medium' });
-  assert.deepEqual(pick(routeFor('reviewer', 'review PR này', cfg)), { tier: 'strong', model: 'opus', effort: 'high' }); // mặc định mạnh
-  assert.deepEqual(pick(routeFor('implementer', 'refactor lớn module auth', cfg)), { tier: 'strong', model: 'opus', effort: 'high' });
-  assert.deepEqual(pick(routeFor('architect', 'phân tích BA yêu cầu mới', cfg)), { tier: 'strong', model: 'opus', effort: 'high' });
-  assert.deepEqual(pick(routeFor('architect', 'tìm root cause lỗi này', cfg)), { tier: 'strong', model: 'opus', effort: 'high' });
-  assert.deepEqual(pick(routeFor('reviewer', 'review bảo mật module auth', cfg)), { tier: 'strong', model: 'opus', effort: 'xhigh' });
-  assert.deepEqual(pick(routeFor('reviewer', 'audit bảo mật thanh toán', cfg)), { tier: 'strong', model: 'opus', effort: 'xhigh' });
-  assert.deepEqual(pick(routeFor('code-finder', 'tìm file', cfg)), { tier: 'cheap', model: 'haiku', effort: 'low' });
-  assert.deepEqual(pick(routeFor('code-finder', 'đối chiếu log dài giữa 2 service', cfg)), { tier: 'mid', model: 'sonnet', effort: 'medium' });
+  assert.deepEqual(pick(routeFor('implementer', 'đổi tên biến x', cfg)), { tier: 'light', model: 'haiku', effort: 'low' });
+  assert.deepEqual(pick(routeFor('implementer', 'sửa bug race condition', cfg)), { tier: 'standard', model: 'sonnet', effort: 'high' });
+  assert.deepEqual(pick(routeFor('implementer', 'làm tính năng mới', cfg)), { tier: 'standard', model: 'sonnet', effort: 'medium' });
+  assert.deepEqual(pick(routeFor('reviewer', 'review nhanh diff nhỏ', cfg)), { tier: 'standard', model: 'sonnet', effort: 'medium' });
+  assert.deepEqual(pick(routeFor('reviewer', 'review PR này', cfg)), { tier: 'deep', model: 'opus', effort: 'high' }); // mặc định mạnh
+  assert.deepEqual(pick(routeFor('implementer', 'refactor lớn module auth', cfg)), { tier: 'deep', model: 'opus', effort: 'high' });
+  assert.deepEqual(pick(routeFor('architect', 'phân tích BA yêu cầu mới', cfg)), { tier: 'deep', model: 'opus', effort: 'high' });
+  assert.deepEqual(pick(routeFor('architect', 'tìm root cause lỗi này', cfg)), { tier: 'deep', model: 'opus', effort: 'high' });
+  assert.deepEqual(pick(routeFor('reviewer', 'review bảo mật module auth', cfg)), { tier: 'deep', model: 'opus', effort: 'xhigh' });
+  assert.deepEqual(pick(routeFor('reviewer', 'audit bảo mật thanh toán', cfg)), { tier: 'deep', model: 'opus', effort: 'xhigh' });
+  assert.deepEqual(pick(routeFor('code-finder', 'tìm file', cfg)), { tier: 'light', model: 'haiku', effort: 'low' });
+  assert.deepEqual(pick(routeFor('code-finder', 'đối chiếu log dài giữa 2 service', cfg)), { tier: 'standard', model: 'sonnet', effort: 'medium' });
   assert.equal(routeFor('implementer', 'đổi tên x', cfg).reason, 'khớp: "đổi tên"');
   assert.equal(routeFor('implementer', '', cfg).reason, 'mặc định');
   assert.equal(routeFor('không-có', 'x', cfg), null);
   // reviewer không bao giờ xuống tầng rẻ
-  const cheapRouting = { ...loadRouting(), taskRouting: { reviewer: { default: { tier: 'cheap', effort: 'low' }, minTier: 'mid', rules: [] } } };
-  assert.equal(routeFor('reviewer', 'x', cfg, cheapRouting).tier, 'mid');
-  assert.equal(loadRouting().taskRouting.reviewer.minTier, 'mid');
+  const cheapRouting = { ...loadRouting(), taskRouting: { reviewer: { default: { tier: 'light', effort: 'low' }, minTier: 'standard', rules: [] } } };
+  assert.equal(routeFor('reviewer', 'x', cfg, cheapRouting).tier, 'standard');
+  assert.equal(loadRouting().taskRouting.reviewer.minTier, 'standard');
 });
 
 test('routeFor: userConfig / profile quyết định model thật; rule có model cụ thể được tôn trọng', () => {
@@ -388,10 +404,10 @@ test('routeFor: userConfig / profile quyết định model thật; rule có mode
   const small = loadConfig(projectWith({ profile: 'small' }), {});
   assert.equal(routeFor('architect', 'audit bảo mật', small).model, 'sonnet');
   const critical = loadConfig(projectWith({ profile: 'critical' }), {});
-  assert.deepEqual(pick(routeFor('reviewer', 'review PR này', critical)), { tier: 'strong', model: 'opus', effort: 'xhigh' });
-  const routing = { ...loadRouting(), taskRouting: { reviewer: { default: { tier: 'strong', effort: 'high' },
-    rules: [{ when: ['audit lớn'], tier: 'strong', model: 'fable', effort: 'max' }] } } };
-  assert.deepEqual(pick(routeFor('reviewer', 'audit lớn toàn hệ thống', cfg, routing)), { tier: 'strong', model: 'fable', effort: 'max' });
+  assert.deepEqual(pick(routeFor('reviewer', 'review PR này', critical)), { tier: 'deep', model: 'opus', effort: 'xhigh' });
+  const routing = { ...loadRouting(), taskRouting: { reviewer: { default: { tier: 'deep', effort: 'high' },
+    rules: [{ when: ['audit lớn'], tier: 'deep', model: 'fable', effort: 'max' }] } } };
+  assert.deepEqual(pick(routeFor('reviewer', 'audit lớn toàn hệ thống', cfg, routing)), { tier: 'deep', model: 'fable', effort: 'max' });
 });
 
 test('loadConfig: effortDefaults — mặc định, profile small/critical, file dự án đè', () => {

@@ -1,11 +1,11 @@
 // PostToolUse hook: count what the MAIN session does by itself in the current user turn (files edited,
-// searches/reads) and, when an expensive model (opus/fable) crosses the threshold without ever delegating,
+// searches/reads) and, when an expensive model (deep tier or above) crosses the threshold without ever delegating,
 // remind it once per kind per turn to hand the work to the cheaper subagent tier.
 // State: <stateDir>/<session_id>.json, reset when prompt_id changes. Calls made inside subagents are ignored.
 // Reminder only: never blocks; on any problem it prints {} and exits 0.
 import { readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadConfig, loadRouting, modelFamily, lastMainModel, stateDir, turnStatePath, overThreshold } from '../lib/routing.mjs';
+import { loadConfig, isExpensive, lastMainModel, stateDir, turnStatePath, overThreshold } from '../lib/routing.mjs';
 import { claudeFeature } from '../lib/tools.mjs';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -51,20 +51,19 @@ function main(raw) {
 
   const msgs = [];
   if (!state.delegated) {
-    const routing = loadRouting();
     // Parse the transcript (can be several MB) once per turn, not on every tool call.
     if (state.model === undefined) state.model = lastMainModel(input.transcript_path);
     const model = state.model;
-    if (model && routing.expensiveMainModels.includes(modelFamily(model))) {
+    if (model && isExpensive(model)) {
       const cfg = loadConfig(input.cwd);
       const over = overThreshold(state, cfg);
       if (over.edit && !state.nudged.edit) {
         state.nudged.edit = true;
-        msgs.push(`token-rules: phiên chính (${model}) đã tự sửa ${state.edits.length} file trong lượt này. Việc code theo brief nên giao \`token-rules:implementer\` (model ${cfg.tiers.mid}).`);
+        msgs.push(`token-rules: phiên chính (${model}) đã tự sửa ${state.edits.length} file trong lượt này. Việc code theo brief nên giao \`token-rules:implementer\` (model ${cfg.tiers.standard}).`);
       }
       if (over.search && !state.nudged.search) {
         state.nudged.search = true;
-        msgs.push(`token-rules: phiên chính (${model}) đã tự tìm/đọc ${state.searches} lần trong lượt này. Việc tìm code, đọc log nên giao \`token-rules:code-finder\` (model ${cfg.tiers.cheap}).`);
+        msgs.push(`token-rules: phiên chính (${model}) đã tự tìm/đọc ${state.searches} lần trong lượt này. Việc tìm code, đọc log nên giao \`token-rules:code-finder\` (model ${cfg.tiers.light}).`);
       }
     }
   }

@@ -84,9 +84,9 @@ test('mốc nhắc, profile và tiers đi cùng thứ tự đè', () => {
   assert.equal(loadSettings(tmp(), { ...m.env, TOKEN_RULES_BUDGET: '30' }).thresholds.budget, 30);
   assert.equal(loadSettings(project({ budget: 40, ctxHard: -1 }), { ...m.env, TOKEN_RULES_BUDGET: '30' }).thresholds.budget, 40);
   const user = loadConfig(tmp(), m.env);
-  assert.deepEqual([user.profile, user.sources.profile, user.tiers.cheap, user.sources.cheap], ['critical', 'máy', 'sonnet', 'máy']);
-  assert.equal(loadConfig(tmp(), { ...m.env, CLAUDE_PLUGIN_OPTION_MODEL_CHEAP: 'haiku' }).tiers.cheap, 'haiku');
-  assert.equal(loadConfig(tmp(), { ...m.env, CLAUDE_PLUGIN_OPTION_MODEL_CHEAP: 'auto' }).tiers.cheap, 'sonnet');
+  assert.deepEqual([user.profile, user.sources.profile, user.tiers.light, user.sources.light], ['critical', 'máy', 'sonnet', 'máy']);
+  assert.equal(loadConfig(tmp(), { ...m.env, CLAUDE_PLUGIN_OPTION_MODEL_CHEAP: 'haiku' }).tiers.light, 'haiku');
+  assert.equal(loadConfig(tmp(), { ...m.env, CLAUDE_PLUGIN_OPTION_MODEL_CHEAP: 'auto' }).tiers.light, 'sonnet');
   const own = loadConfig(project({ profile: 'default' }), m.env);
   assert.deepEqual([own.profile, own.sources.profile, own.requireReview], ['default', 'dự án', false]);
 });

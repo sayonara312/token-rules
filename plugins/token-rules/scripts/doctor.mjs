@@ -99,13 +99,13 @@ add('OK', 'app', detectApp());
 const cfgEntry = Object.entries(userSettings.pluginConfigs || {}).find(([k]) => k.startsWith('token-rules@'))?.[1];
 const opts = cfgEntry?.options || cfgEntry || {};
 const env = { ...process.env };
-for (const t of ['cheap', 'mid', 'strong']) {
+for (const t of ['cheap', 'mid', 'strong']) { // khoá userConfig giữ tên cũ
   const v = opts[`model_${t}`];
   if (v && !env[`CLAUDE_PLUGIN_OPTION_MODEL_${t.toUpperCase()}`]) env[`CLAUDE_PLUGIN_OPTION_MODEL_${t.toUpperCase()}`] = String(v);
 }
 const cfg = loadConfig(CWD, env);
 add('OK', 'profile', `${cfg.profile} (${cfg.sources.profile}) · nhắc khi tự sửa ≥${cfg.nudge.maxSelfEdits} file / tìm ≥${cfg.nudge.maxSelfSearches} lần${cfg.requireReview ? ' · bắt buộc reviewer' : ''}`);
-add('OK', 'model theo tầng', ['cheap', 'mid', 'strong'].map((t) => `${{ cheap: 'rẻ', mid: 'vừa', strong: 'mạnh' }[t]}=${cfg.tiers[t]} (${cfg.sources[t]})`).join(' · '));
+add('OK', 'model theo tầng', ['light', 'standard', 'deep'].map((t) => `${{ light: 'rẻ', standard: 'vừa', deep: 'mạnh' }[t]}=${cfg.tiers[t]} (${cfg.sources[t]})`).join(' · '));
 const routing = loadRouting();
 add('OK', 'định tuyến', ['code-finder', 'implementer', 'architect', 'reviewer'].map((a) => {
   const d = routeFor(a, '', cfg, routing);

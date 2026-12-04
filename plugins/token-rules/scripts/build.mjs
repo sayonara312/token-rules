@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULTS } from '../lib/config.mjs';
-import { render, ruleVars, nameOf, priceFor } from '../lib/rules.mjs';
+import { render, ruleVars, nameOf, priceFor, keyFor } from '../lib/rules.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const json = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -59,10 +59,10 @@ const longTraps = (data) => claudeModels(data).filter((m) => m.long).map((m) => 
   NAME: nameOf(data, m.key), OVER: `${m.long.over / 1000}K`, RATIO: String(Math.round((m.long.prices[0] / m.price[0]) * 10) / 10),
 }, data)).join('\n');
 
-function routingTable(routing) {
+function routingTable(routing, data) {
   return table(['Vai', 'Mặc định', 'Đổi theo từ khoá'], Object.entries(routing.taskRouting).map(([agent, spec]) => {
-    const tiers = routing.profiles.default.tiers;
-    const of = (r) => `${r.model || tiers[r.tier || spec.default.tier]}/${r.effort || spec.default.effort}`;
+    const model = (slot) => keyFor(data, 'claude', routing.profiles.default.tiers[slot]);
+    const of = (r) => `${r.model || model(r.tier || spec.default.tier)}/${r.effort || spec.default.effort}`;
     return [agent, of(spec.default), spec.rules.map((r) => `${of(r)}: ${r.when.join(', ')}`).join(' · ')];
   }));
 }
@@ -78,7 +78,7 @@ export function build() {
     TIERS_DATE: date(data.tiersChecked),
     PRICES_DATE: date(data.claude.pricesChecked),
     PRICE_TABLE: priceTable(data),
-    ROUTING_TABLE: routingTable(routing),
+    ROUTING_TABLE: routingTable(routing, data),
     LONG_TRAPS: longTraps(data),
     TOP_CACHE: usd(price('top')[2]),
     DEEP_CACHE: usd(price('deep')[2]),
