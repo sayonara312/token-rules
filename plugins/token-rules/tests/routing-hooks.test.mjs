@@ -152,6 +152,18 @@ test('modelFamily / detectApp / classifyPrompt', () => {
   assert.equal(classifyPrompt('find the bug, tìm cho tôi', kw), null); // đã bỏ từ đơn "tìm"/"find"
 });
 
+test('từ khoá chỉ khớp nguyên từ, kể cả khi dính chữ tiếng Việt, tiếng Anh hoặc số', () => {
+  const kw = loadRouting().taskKeywords;
+  assert.equal(classifyPrompt('thêm prefix cho biến', kw), null); // "fix" trong "prefix"
+  assert.equal(classifyPrompt('chạy codex', kw), null); // "code" trong "codex"
+  assert.equal(classifyPrompt('mở preview trang chủ', kw), null); // "review" trong "preview"
+  assert.equal(classifyPrompt('review trang preview', kw), 'deep');
+  assert.equal(classifyPrompt('nâng lên fix2', kw), null);
+  assert.equal(classifyPrompt('đổi biến đcode', kw), null);
+  assert.equal(classifyPrompt('(fix) {code}', kw), 'standard'); // dấu câu là ranh giới
+  assert.equal(effortFor('implementer', 'reformat dữ liệu', loadConfig(tmp(), {})), 'medium'); // "format" trong "reformat"
+});
+
 test('lastMainModel: bỏ sidechain và synthetic', () => {
   assert.equal(lastMainModel(OPUS), 'claude-opus-5-5');
   assert.equal(lastMainModel(SONNET), 'claude-sonnet-5-5');

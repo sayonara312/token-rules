@@ -146,7 +146,8 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // `t` must already be NFC + lower-case. Whole word, so "log" does not hit "logic".
 function matchWord(t, kw) {
-  const re = new RegExp(`(?<![\p{L}\p{N}])${escapeRe(String(kw).normalize('NFC').toLowerCase())}(?![\p{L}\p{N}])`, 'u');
+  // Trong template literal phải viết \\p: một dấu \ bị nuốt, lớp ký tự thành "p{L}" và ranh giới từ hỏng.
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(String(kw).normalize('NFC').toLowerCase())}(?![\\p{L}\\p{N}])`, 'u');
   return re.test(t);
 }
 

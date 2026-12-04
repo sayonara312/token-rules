@@ -33,8 +33,8 @@ function main() {
     console.log(added.length ? `Đã ghi ${added.join(', ')} = true vào ${file}` : `Không ghi gì: ${file} đã đặt đủ các khoá.`);
     if (kept.length) console.log(`Giữ nguyên khoá đã đặt: ${kept.join(', ')}`);
     console.log('Model theo bậc đã chọn ở plugin cũ không chuyển sang được: đặt lại bằng `/plugin configure token-rules@token-rules`.');
-    console.log('File `.claude/nura-setup-ide.json` của dự án vẫn được đọc khi chưa có `.claude/token-rules.json`.');
-    const { nura } = legacyPlugins();
+    console.log('File `.claude/nura-setup-ide.json` của dự án vẫn được đọc khi chưa có `.claude/token-rules.json`, nhưng không bật, tắt khoá nào.');
+    const { nura } = legacyPlugins(process.env, process.cwd());
     if (nura) console.log(`${nura} bản cũ còn cài (đang làm tắt ba khoá trên): gỡ bằng \`claude plugin uninstall ${nura}\`.`);
     console.log('Mở session mới để có hiệu lực.');
   } catch (err) {

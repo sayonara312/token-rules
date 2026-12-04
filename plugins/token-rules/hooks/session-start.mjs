@@ -2,9 +2,10 @@
 // SessionStart (Claude Code, Codex, Cursor).
 // - Khoá "rules": nạp R1/R2, bỏ qua khi người dùng đã có bản riêng (tránh nạp 2 lần).
 // - Claude Code, khoá "routing": nạp thêm khối "Giao việc"; routing, showModel hoặc nudge bật thì hiện dòng trạng thái.
+// - File dự án tắt rules/guard hoặc nâng mốc: một dòng cho người dùng thấy (Claude Code, Codex), không vào context.
 // Resume không nạp lại (transcript đã có sẵn). Không bao giờ chặn.
 import path from 'node:path';
-import { loadSettings } from '../lib/config.mjs';
+import { loadSettings, PROJECT_FILES } from '../lib/config.mjs';
 import { routingSection } from '../lib/session.mjs';
 import { rulesText, toolOf } from '../lib/tools.mjs';
 
@@ -27,6 +28,10 @@ try {
       if (startup && settings.routing) parts.push(section.context);
     }
     messages.push(...settings.errors.map((e) => `⚠ ${path.basename(e.split(' hỏng JSON')[0])} hỏng JSON (bỏ qua)`), ...settings.notes);
+  }
+  // Cursor không có trường báo riêng cho người dùng ở sessionStart. Chỉ file tên mới đổi được các khoá này.
+  if (tool !== 'cursor' && settings.projectChanges.length) {
+    messages.push(`⚠ token-rules: .claude/${PROJECT_FILES[0]} của dự án đổi: ${settings.projectChanges.join(', ')}`);
   }
   const context = parts.filter(Boolean).join('\n\n');
   if (messages.length) out.systemMessage = messages.join(' · ');

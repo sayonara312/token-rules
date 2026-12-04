@@ -79,11 +79,13 @@ node plugins/token-rules/scripts/migrate.mjs --from nura
 
 Lệnh ghi `routing`, `showModel`, `nudge` = `true` vào `~/.token-rules/config.json`, không đè khoá bạn đã đặt. Model theo bậc
 từng chọn ở plugin cũ phải đặt lại bằng `/plugin configure token-rules@token-rules`. Subagent đổi tên thành
-`token-rules:<vai>`. File `.claude/nura-setup-ide.json` của dự án vẫn được đọc khi chưa có `.claude/token-rules.json`.
+`token-rules:<vai>`. File `.claude/nura-setup-ide.json` của dự án vẫn được đọc khi chưa có
+`.claude/token-rules.json`, nhưng chỉ lấy `profile`, `tiers`, ngưỡng `nudge`, `requireReview`, `effortDefaults`: không bật, tắt khoá nào.
 
-Khi bản cũ còn cài, `token-rules` tự tắt phần trùng và báo lệnh gỡ. Kiểm tra bằng `/token-rules:doctor`.
+Khi bản cũ còn chạy ở thư mục đang mở (đang bật; cài cấp user hoặc đúng dự án), `token-rules` tự tắt phần trùng và báo
+lệnh gỡ. Kiểm tra bằng `/token-rules:doctor`.
 
-Codex: cập nhật plugin rồi trust lại hook ở `/hooks` (chưa thử). Antigravity: `git pull` trong bản clone rồi chạy lại
+Codex: cập nhật plugin rồi mở `/hooks` kiểm tra và trust lại hook (chưa thử; xem [Hook cho Codex](#hook-cho-codex)). Antigravity: `git pull` trong bản clone rồi chạy lại
 `agy plugin install ./token-rules/plugins/token-rules` (chưa thử với 2.0.0).
 
 ## Cài skill (mọi công cụ)
@@ -154,6 +156,10 @@ Codex dùng chung file hook với Claude Code; hook chỉ dành cho Claude Code 
 (kiểm bằng test, chưa thử trong Codex thật).
 Nếu `~/.codex/AGENTS.md` đã có R1/R2 thì plugin không nạp lại.
 
+Sau khi cập nhật, mở `/hooks` kiểm tra lại và trust (chưa thử). So với 1.x, file hook có thêm `SubagentStop`, `Stop`,
+`PostToolUse` và hook `model-context` ở `UserPromptSubmit`; theo tài liệu Codex, hook mới hoặc đã đổi bị bỏ qua cho tới khi
+được duyệt. Các hook thêm đó không làm gì trong Codex, không trust chúng cũng được.
+
 ## Hook cho Antigravity
 
 ```bash
@@ -183,7 +189,8 @@ Nếu đã cài plugin cho Claude Code, Cursor có thể tự nhập hook đó: 
 
 Lớp sau đè lớp trước: mặc định → `~/.token-rules/config.json` → biến môi trường → userConfig của plugin
 (`/plugin configure token-rules@token-rules`, `auto` = không đặt) → `<dự án>/.claude/token-rules.json`.
-Giá trị không hiểu được thì bỏ qua.
+Giá trị không hiểu được thì bỏ qua. File dự án tắt `rules`, `guard` hoặc nâng `budget`, `ctxWarn`, `ctxHard` thì đầu session có
+một dòng báo cho bạn (Claude Code, Codex; không đưa vào context).
 
 | Khoá | Mặc định | Ý nghĩa | Biến môi trường | userConfig |
 |---|---|---|---|---|
@@ -191,7 +198,7 @@ Giá trị không hiểu được thì bỏ qua.
 | `guard` | bật | nhắc khi session đắt | `TOKEN_RULES_GUARD` | `guard` |
 | `routing` | tắt | khối "Giao việc", gợi ý bậc và effort theo prompt (chỉ Claude Code) | `TOKEN_RULES_ROUTING` | `routing` |
 | `showModel` | tắt | dòng `↳` model, effort thật sau mỗi lượt và mỗi subagent (chỉ Claude Code) | `TOKEN_RULES_SHOW_MODEL` | `show_model` |
-| `nudge` | tắt | nhắc khi model đắt tự sửa, tự tìm quá nhiều (chỉ Claude Code); nhận cả `{"maxSelfEdits": 3, "maxSelfSearches": 8}` | `TOKEN_RULES_NUDGE` | `nudge` |
+| `nudge` | tắt | nhắc khi model đắt tự sửa, tự tìm quá nhiều (chỉ Claude Code); nhận cả `{"maxSelfEdits": 3, "maxSelfSearches": 8}`: ở `config.json` cấp máy là bật và đặt ngưỡng, ở file dự án chỉ đặt ngưỡng | `TOKEN_RULES_NUDGE` | `nudge` |
 | `budget` | `10` | ngân sách mỗi session (USD quy đổi giá API); nhắc mỗi khi thêm một lần ngân sách | `TOKEN_RULES_BUDGET` | |
 | `ctxWarn` | `150K` | context bắt đầu nhắc | `TOKEN_RULES_CTX_WARN` | |
 | `ctxHard` | `250K` | context nhắc lần hai | `TOKEN_RULES_CTX_HARD` | |

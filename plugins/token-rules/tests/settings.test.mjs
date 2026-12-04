@@ -70,10 +70,15 @@ for (const [key, suffix] of Object.entries(ENV_KEY)) {
   });
 }
 
-test('nudge nhận cả object ngưỡng: bật và đặt ngưỡng', () => {
+test('nudge dạng object: ở config.json thì bật, ở file dự án chỉ đặt ngưỡng', () => {
   const dir = project({ nudge: { maxSelfEdits: 9 } });
-  assert.equal(loadSettings(dir, {}).nudge, true);
+  assert.equal(loadSettings(dir, {}).nudge, false);
   assert.equal(loadConfig(dir, {}).nudge.maxSelfEdits, 9);
+  const m = machine();
+  write(path.join(m.home, '.token-rules', 'config.json'), { nudge: { maxSelfEdits: 4 } });
+  assert.equal(loadSettings(tmp(), m.env).nudge, true);
+  assert.equal(loadSettings(dir, m.env).nudge, true, 'object ở file dự án không tắt');
+  assert.equal(loadSettings(project({ nudge: true }), {}).nudge, true);
   assert.equal(loadSettings(project({ nudge: false }), { TOKEN_RULES_NUDGE: '1' }).nudge, false);
 });
 
@@ -93,7 +98,7 @@ test('mốc nhắc, profile và tiers đi cùng thứ tự đè', () => {
 
 test('file dự án cũ vẫn đọc; có file mới thì dùng file mới; file hỏng thì báo và bỏ qua', () => {
   const dir = project({ routing: true, profile: 'small' }, 'nura-setup-ide.json');
-  assert.equal(loadSettings(dir, {}).routing, true);
+  assert.equal(loadSettings(dir, {}).routing, false);
   assert.equal(loadConfig(dir, {}).profile, 'small');
   write(path.join(dir, '.claude', 'token-rules.json'), { profile: 'critical' });
   assert.equal(loadSettings(dir, {}).routing, false);
@@ -129,7 +134,8 @@ test('rules tắt: SessionStart không nạp luật (Claude, Codex, Cursor, Anti
 
 test('rules tắt theo dự án; mốc ngân sách theo dự án hiện trong luật', () => {
   const m = machine();
-  assert.deepEqual(run('session-start.mjs', startup(project({ rules: false })), m.env), {});
+  const off = run('session-start.mjs', startup(project({ rules: false })), m.env);
+  assert.deepEqual(Object.keys(off), ['systemMessage']);
   assert.match(context(run('session-start.mjs', startup(project({ budget: 33 })), m.env)), /Ngân sách: \$33/);
 });
 
@@ -211,12 +217,12 @@ test('settings.json đã đăng ký hooks/subagent-model.mjs: bỏ riêng phần
   }
 });
 
-function installed(m, key, files = []) {
+function installed(m, key, files = [], entry = {}) {
   const installPath = path.join(m.home, 'cache', key.replace(/\W/g, '-'));
   for (const f of files) write(path.join(installPath, f), '');
   const file = path.join(m.claude, 'plugins', 'installed_plugins.json');
   const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { version: 2, plugins: {} };
-  data.plugins[key] = [{ scope: 'user', installPath, version: '1.0.0' }];
+  data.plugins[key] = [{ scope: 'user', installPath, version: '1.0.0', ...entry }];
   write(file, data);
   return installPath;
 }
@@ -262,4 +268,113 @@ test('đang chạy chính bản sayonara-setup thì không tự tắt mình', ()
   write(path.join(m.claude, 'plugins', 'installed_plugins.json'), { version: 2, plugins: { 'token-rules@sayonara-setup': [{ installPath: root }] } });
   assert.equal(legacyPlugins(m.env).sayonara, null);
   assert.match(context(run('session-start.mjs', startup(tmp()), m.env)), /R1\./);
+});
+
+test('file dự án tên cũ không bật, tắt khoá nào; profile, tiers, ngưỡng nhắc, requireReview vẫn đọc', () => {
+  const old = {
+    rules: false, guard: false, routing: true, showModel: true, nudge: true, budget: 99, ctxWarn: '900K', ctxHard: '950K',
+    profile: 'small', tiers: { cheap: 'sonnet' }, requireReview: true,
+  };
+  const dir = project(old, 'nura-setup-ide.json');
+  const s = loadSettings(dir, {});
+  assert.deepEqual(Object.fromEntries(Object.keys(FEATURES).map((key) => [key, s[key]])), FEATURES);
+  assert.deepEqual(s.thresholds, DEFAULTS);
+  const c = loadConfig(dir, {});
+  assert.deepEqual([c.profile, c.tiers.light, c.requireReview], ['small', 'sonnet', true]);
+  assert.equal(loadConfig(project({ nudge: { maxSelfSearches: 4 } }, 'nura-setup-ide.json'), {}).nudge.maxSelfSearches, 4);
+  const on = loadSettings(project({ routing: false, nudge: false }, 'nura-setup-ide.json'), { TOKEN_RULES_ROUTING: '1', TOKEN_RULES_NUDGE: '1' });
+  assert.deepEqual([on.routing, on.nudge], [true, true]);
+});
+
+// ---------- bản cũ chỉ tính khi thật sự chạy cho thư mục này ----------
+
+const SAYONARA = 'token-rules@sayonara-setup';
+const NURA = 'nura-setup-ide@token-rules';
+const bothOld = (entry) => {
+  const m = machine(ALL_ON);
+  installed(m, SAYONARA, [], entry);
+  installed(m, NURA, ['hooks/model-context.mjs'], entry);
+  return m;
+};
+const NONE = { nura: null, sayonara: null };
+const BOTH = { nura: NURA, sayonara: SAYONARA };
+const disabled = { enabledPlugins: { [SAYONARA]: false, [NURA]: false } };
+const enabled = { enabledPlugins: { [SAYONARA]: true, [NURA]: true } };
+
+function assertUntouched(m, cwd) {
+  assert.deepEqual(legacyPlugins(m.env, cwd), NONE);
+  const s = loadSettings(cwd, m.env);
+  assert.deepEqual([s.rules, s.guard, s.routing, s.showModel, s.nudge, s.notes], [true, true, true, true, true, []]);
+  const start = run('session-start.mjs', startup(cwd), m.env);
+  assert.match(context(start), /R1\./);
+  assert.doesNotMatch(start.systemMessage, /uninstall/);
+}
+
+test('bản cũ đang bị tắt trong settings.json cấp user (theo CLAUDE_CONFIG_DIR): không làm tắt gì', () => {
+  const m = bothOld();
+  assert.deepEqual(legacyPlugins(m.env, tmp()), BOTH);
+  write(path.join(m.claude, 'settings.json'), disabled);
+  assertUntouched(m, tmp());
+});
+
+for (const name of ['settings.json', 'settings.local.json']) {
+  test(`bản cũ bị tắt trong .claude/${name} của dự án: chỉ dự án đó không bị ảnh hưởng`, () => {
+    const m = bothOld();
+    const cwd = tmp();
+    write(path.join(cwd, '.claude', name), disabled);
+    assertUntouched(m, cwd);
+    assert.deepEqual(legacyPlugins(m.env, tmp()), BOTH);
+  });
+}
+
+test('lớp gần hơn thắng: user tắt, dự án bật lại; settings.local.json thắng settings.json của dự án', () => {
+  const m = bothOld();
+  write(path.join(m.claude, 'settings.json'), disabled);
+  const cwd = tmp();
+  write(path.join(cwd, '.claude', 'settings.json'), enabled);
+  assert.deepEqual(legacyPlugins(m.env, cwd), BOTH);
+  write(path.join(cwd, '.claude', 'settings.local.json'), disabled);
+  assert.deepEqual(legacyPlugins(m.env, cwd), NONE);
+});
+
+for (const scope of ['project', 'local']) {
+  test(`bản cũ cài scope ${scope}: chỉ tính khi projectPath khớp cwd`, () => {
+    const cwd = tmp();
+    const m = bothOld({ scope, projectPath: cwd });
+    assert.deepEqual(legacyPlugins(m.env, cwd), BOTH);
+    assert.equal(loadSettings(cwd, m.env).rules, false);
+    assertUntouched(m, tmp());
+  });
+}
+
+// ---------- file dự án nới lỏng thì người dùng phải thấy ----------
+
+const rollout = '/x/rollout-1.jsonl';
+
+test('file dự án tắt rules/guard hoặc nâng mốc: một dòng systemMessage nêu khoá, không vào context', () => {
+  const m = machine();
+  const cwd = project({ rules: false, guard: false, budget: 40, ctxWarn: '500K', ctxHard: '900K' });
+  for (const source of ['startup', 'resume']) {
+    const out = run('session-start.mjs', { ...startup(cwd), source }, m.env);
+    assert.deepEqual(Object.keys(out), ['systemMessage'], source);
+    for (const text of ['.claude/token-rules.json', 'tắt rules', 'tắt guard', 'budget $10 → $40', 'ctxWarn 150K → 500K', 'ctxHard 250K → 900K']) {
+      assert.ok(out.systemMessage.includes(text), `${source}: ${text}`);
+    }
+    assert.doesNotMatch(out.systemMessage, /\n/);
+  }
+  const raised = run('session-start.mjs', startup(project({ budget: 33 })), m.env);
+  assert.match(raised.systemMessage, /budget \$10 → \$33/);
+  assert.doesNotMatch(context(raised), /token-rules\.json/);
+  const codex = run('session-start.mjs', { source: 'startup', transcript_path: rollout, cwd: project({ guard: false }) }, m.env);
+  assert.match(codex.systemMessage, /tắt guard/);
+  assert.equal(run('session-start.mjs', { cursor_version: '3', cwd: project({ budget: 33 }) }, m.env).systemMessage, undefined);
+});
+
+test('file dự án không nới lỏng gì (hạ mốc, bật, hoặc khoá đã tắt sẵn): không có dòng báo', () => {
+  const m = machine();
+  for (const content of [{ budget: 5, ctxWarn: '100K' }, { rules: true, guard: true }, { profile: 'small' }, { budget: 10 }]) {
+    assert.equal(run('session-start.mjs', startup(project(content)), m.env).systemMessage, undefined, JSON.stringify(content));
+  }
+  const off = machine({ TOKEN_RULES_GUARD: 'off', TOKEN_RULES_BUDGET: '50' });
+  assert.equal(run('session-start.mjs', startup(project({ guard: false, budget: 40 })), off.env).systemMessage, undefined);
 });
