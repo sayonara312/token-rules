@@ -19,6 +19,11 @@
       "name": "be-delusional",
       "source": "./plugins/be-delusional",
       "description": "Skill tuỳ chọn /be-delusional: viết lại yêu cầu với mục tiêu lớn hơn một bậc rồi dừng chờ duyệt (của Dan McAteer, MIT)"
+    },
+    {
+      "name": "nura-setup-ide",
+      "source": "./plugins/nura-setup-ide",
+      "description": "Tuỳ chọn: luật chia model theo tầng, 4 subagent code-finder/architect/implementer/reviewer, hook hiện model và effort thật"
     }
   ]
 }

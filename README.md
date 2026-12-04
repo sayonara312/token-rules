@@ -30,6 +30,27 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 5. Giá API công khai của Google và Anthropic. Không tính tiền: lượt mang tên gộp của chế độ ghép planner với executor, lượt mà database
    không ghi tên hiển thị của model, và lượt chỉ còn trong transcript. Không bảng giá nào nêu các tên đó.
 
+## Plugin: cài cái nào cũng được
+
+Repo là một marketplace; mỗi plugin cài riêng, không cái nào bắt buộc cái nào.
+
+| Plugin | Làm gì | Công cụ |
+|---|---|---|
+| `token-rules` | hook nạp R1/R2 và nhắc khi session đắt | Claude Code, Codex, Antigravity, Cursor (bảng trên) |
+| `model-selection-rule` | skill R1/R2, chọn model, quản lý session | cả bốn |
+| `be-delusional` | gõ `/be-delusional <yêu cầu>`: viết lại yêu cầu với mục tiêu lớn hơn một bậc, kèm ràng buộc và cách kiểm chứng, rồi dừng chờ duyệt. Của Dan McAteer ([DannyMac180/skills](https://github.com/DannyMac180/skills/tree/main/be-delusional), MIT), chép nguyên văn | Claude Code; công cụ khác chép thư mục skill |
+| `nura-setup-ide` | chia việc theo tầng model, 4 subagent, hiện model và effort thật ([README](plugins/nura-setup-ide/README.md)) | Claude Code; mẫu cấu hình cho Codex, Cursor, Antigravity |
+
+Claude Code:
+
+```bash
+claude plugin marketplace add sayonara312/token-rules
+claude plugin install <tên plugin>@token-rules
+```
+
+Cài `be-delusional` bằng plugin thì lệnh có tiền tố: `/be-delusional:be-delusional`. Công cụ khác: chép
+`plugins/be-delusional/skills/be-delusional/` (giữ cả `LICENSE`) vào thư mục skill ở mục dưới.
+
 ## Cài skill (mọi công cụ)
 
 Dùng CLI [`skills`](https://github.com/vercel-labs/skills) (cần Node):
@@ -84,22 +105,6 @@ Chỉ nhắc, không chặn. Mở session mới để hook có hiệu lực. N�
 `settings.json` đã đăng ký `~/.claude/hooks/token-guard.mjs`, plugin tự bỏ phần trùng.
 
 Muốn cài skill bằng plugin thay cho CLI `skills`: `claude plugin install model-selection-rule@token-rules` (chọn một trong hai cách).
-
-## Skill tuỳ chọn: `be-delusional`
-
-Gõ `/be-delusional <yêu cầu>`: skill viết lại yêu cầu với mục tiêu lớn hơn một bậc, kèm ràng buộc không được phá và
-cách kiểm chứng, rồi dừng chờ bạn duyệt. Không thuộc R1/R2 và không bắt buộc. Skill của Dan McAteer
-([DannyMac180/skills](https://github.com/DannyMac180/skills/tree/main/be-delusional), MIT), chép nguyên văn.
-
-Claude Code:
-
-```bash
-claude plugin marketplace add sayonara312/token-rules
-claude plugin install be-delusional@token-rules
-```
-
-Cài bằng plugin thì lệnh có tiền tố: `/be-delusional:be-delusional`. Công cụ khác: chép thư mục
-`plugins/be-delusional/skills/be-delusional/` (giữ cả `LICENSE`) vào thư mục skill ở bảng trên.
 
 ## Hook cho Codex
 

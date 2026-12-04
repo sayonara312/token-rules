@@ -143,7 +143,8 @@ test('the R2 pattern and familyOf agree on every family and tool', () => {
 test('no model family name outside models.json, the skill and the tests', () => {
   const names = [...new Set([...Object.keys(MODELS.names), ...TOOLS.flatMap((t) => Object.keys(MODELS[t].families))])];
   const re = new RegExp(`(?<![\\p{L}])(${names.join('|')})(?![\\p{L}])`, 'iu');
-  const allowed = /(^|\/)(models\.json$|SKILL\.md$|tests\/)/;
+  // nura-setup-ide là plugin riêng, khai model theo tầng trong cấu hình và agent của chính nó.
+  const allowed = /(^|\/)(models\.json$|SKILL\.md$|tests\/)|^plugins\/nura-setup-ide\//;
   const skip = new Set(['.git', '.claude', 'node_modules']);
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !skip.has(e.name))
     .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
