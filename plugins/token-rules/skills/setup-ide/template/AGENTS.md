@@ -12,7 +12,7 @@
 | Sâu | Opus | GPT Astra | Opus | Gemini Carbon hoặc Claude Opus |
 | Cao nhất | Fable | GPT Astra với mức suy luận Extra High hoặc Max | Fable | Gemini Neon với thinking High hoặc Extra |
 
-> Tên họ model, kiểm tra ngày 28/11/2026: chọn bản mới nhất trong model picker. Model thật của từng subagent nằm trong file cấu hình riêng của mỗi công cụ (`.claude/agents/`, `.codex/agents/`…).
+> Tên họ model, kiểm tra ngày 28/11/2026: chọn bản mới nhất trong model picker. Model thật của từng subagent: Claude Code do plugin token-rules đặt; công cụ khác nằm trong file cấu hình riêng (`.codex/agents/`, `.cursor/agents/`…).
 
 ## Tự chọn model (định tuyến)
 

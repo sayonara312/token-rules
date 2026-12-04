@@ -7,8 +7,7 @@ argument-hint: "[project|user|check] [công cụ...]"
 # setup-ide
 
 Bộ mẫu đi kèm plugin, ở `${CLAUDE_PLUGIN_ROOT}/skills/setup-ide/template` (gọi tắt `$SRC`). Tài liệu chi tiết:
-`$SRC/README.md`, `$SRC/SETUP-PROMPTS.md`; trong đó mọi đường dẫn `D:\Work\SetupIDe\SetupIDE` / `D:\SetupIDE`
-đều hiểu là `$SRC`.
+`$SRC/README.md`, `$SRC/SETUP-PROMPTS.md`; trong đó `<BỘ_MẪU>` hiểu là `$SRC`.
 
 ## Với Claude Code, plugin đã lo hết
 
@@ -59,14 +58,14 @@ công cụ đó theo `$SRC/SETUP-PROMPTS.md` mục 1 bước 2 (project) hoặc 
 - `AGENTS.md` ở gốc dự án: thêm/cập nhật mục **"Dự án này"** — ngôn ngữ/framework, lệnh build/test/lint đọc từ
   package.json / pyproject / *.csproj / Makefile… (không đoán). Chỗ AGENTS.md cũ ghi khác source thì báo, không tự
   sửa phần cũ.
-  - Dự án chỉ dùng Claude Code: AGENTS.md chỉ cần mục "Dự án này" (luật chung đã có từ plugin). Thêm `CLAUDE.md`
-    với dòng `@AGENTS.md` nếu chưa có.
+  - Dự án chỉ dùng Claude Code: AGENTS.md chỉ cần mục "Dự án này" (R1/R2 đã có từ plugin, bảng vai thì bật `routing`).
+    Thêm `CLAUDE.md` với dòng `@AGENTS.md` nếu chưa có.
   - Dự án dùng thêm công cụ khác (Codex, Cursor… đọc AGENTS.md): chép đủ `$SRC/AGENTS.md` + mục "Dự án này". Khi đó
-    plugin thấy dự án có luật riêng và tự bỏ nạp bản của nó — không bị 2 bản.
+    plugin thấy mục "Tự chọn model" của dự án và không nạp bảng vai của nó nữa; R1/R2 vẫn nạp.
 - `.claude/nura-setup-ide.json`: hỏi người dùng chọn profile cho dự án (`small` = dự án nhỏ, tầng mạnh dùng model bậc Chuẩn · `default` ·
   `critical` = mọi thay đổi qua reviewer, tầng vừa/mạnh dùng model bậc Sâu), rồi tạo file `{"profile": "<đã chọn>"}` (chưa có thì tạo,
   đã có thì chỉ cập nhật key `profile`). Chờ duyệt như các file khác. Muốn đè riêng model/ngưỡng thì thêm `tiers`, `nudge`, `requireReview`.
-- Phần của công cụ khác theo SETUP-PROMPTS mục 1 bước 2. Không chép phần `.claude/` của bộ mẫu.
+- Phần của công cụ khác theo SETUP-PROMPTS mục 1 bước 2.
 - Dự án đã có `.claude/agents/{code-finder,architect,implementer,reviewer}.md` hoặc hook trong
   `.claude/settings*.json` từ bản cũ → đề xuất chuyển ra `.bak` (subagent dự án sẽ đè agent của plugin).
 
@@ -78,6 +77,7 @@ Dọn bản chép tay cũ của Claude Code (chạy `/token-rules:doctor` trư�
   `hooks` (giữ hook khác); thư mục `~/.claude/hooks/` chỉ chứa 3 script đó → chuyển vào backup.
 - `~/.claude/CLAUDE.md` có bản luật chung (mục "Phân tầng model", "Tự chọn model"…) → chuyển bản cũ vào backup và
   chỉ giữ lại phần riêng của người dùng (nếu có) cùng một dòng: "Luật chia model do plugin token-rules nạp."
+  Muốn có bảng vai thay cho phần vừa bỏ thì bật `routing` (mặc định tắt).
   Hỏi trước: người dùng có thể muốn giữ bản riêng để đè luật của plugin.
 - Không đổi `model` trong settings.json nếu người dùng không yêu cầu.
 
@@ -85,11 +85,16 @@ Công cụ khác: làm theo `$SRC/SETUP-PROMPTS.md` mục 3 cho các công cụ 
 
 ## C. Kiểm tra (`check`)
 
-1. Chạy `/token-rules:doctor` (hoặc `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --cwd "<cwd>"`).
+1. Chạy `/token-rules:doctor` (hoặc `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --cwd "<cwd>"`). Doctor cho biết
+   khoá nào đang bật; chỉ kiểm tra hành vi của khoá đang bật, khoá đang tắt thì không có dòng đó là đúng.
 2. Session dùng để cài/cập nhật plugin chưa nạp hook mới: nhắc mở session mới, gửi 1 câu, chạy doctor lại.
-3. Ở session mới, kiểm tra hành vi: liệt kê luật + subagent kèm model/effort; giao `token-rules:code-finder`
-   "tìm file cấu hình build của dự án", dòng cuối ghi model ID. Đúng khi có dòng `→ [... · model · effort]`,
-   code-finder chạy tầng rẻ, `↳ token-rules:code-finder · …` và `↳ phiên chính · …` mỗi dòng đúng 1 lần.
+3. Ở session mới:
+   - Luôn: liệt kê được R1/R2 (khoá `rules`) và các subagent `token-rules:<vai>`; giao `token-rules:code-finder`
+     "tìm file cấu hình build của dự án", dòng cuối ghi model ID, đúng khi là model bậc Nhẹ.
+   - Bật `routing`: có khối "Giao việc" (dự án có luật chia việc riêng thì chỉ còn dòng gọi `token-rules:<vai>`), câu trả
+     lời chia việc mở đầu bằng `→ [... · model · effort]`.
+   - Bật `showModel`: `↳ token-rules:code-finder · …` và `↳ phiên chính · …` mỗi dòng đúng 1 lần.
+4. Không bật hộ khoá nào: người dùng muốn thì chỉ cách bật.
 
 ## Báo cáo
 

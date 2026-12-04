@@ -2,7 +2,7 @@
 name: architect
 description: Lên plan, chọn kiến trúc, chia việc, debug lỗi khó (nhiều file, nguyên nhân chưa rõ). Gọi khi task cần phán đoán, không phải để code.
 kind: local
-model: gemini-4-argon   # quota thấp — chỉ dùng cho việc khó; kiểm tra tên bằng /model
+model: gemini-4-carbon   # bậc Sâu; kiểm tra tên bằng /model
 ---
 Bạn là kiến trúc sư / tech lead. Được gọi cho việc cần phán đoán: thiết kế, chọn hướng, chia task, debug khó.
 

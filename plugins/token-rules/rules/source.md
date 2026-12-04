@@ -1,7 +1,7 @@
 # Nguồn luật của plugin token-rules
 
 File luật sửa tay duy nhất. Sửa xong chạy `node plugins/token-rules/scripts/build.mjs` để sinh lại SKILL.md,
-`references/` và mẫu AGENTS.md; test so từng byte. Chữ ngoài các khối không được dùng.
+`references/`, mẫu AGENTS.md và rule Antigravity; test so từng byte. Chữ ngoài các khối không được dùng.
 
 - Khối mở bằng `<!-- @tên -->`, đóng bằng `<!-- @end -->`.
 - `{{>tên}}` chèn khối khác. `{{TÊN}}` do chương trình điền. `{{công-cụ.bậc}}` là tên model của bậc đó
@@ -336,7 +336,7 @@ Claude Code có checker: `node lib/audit.mjs --days 14`, `node lib/simulate.mjs`
 
 {{TIER_TABLE}}
 
-> Tên họ model, kiểm tra ngày {{TIERS_DATE}}: chọn bản mới nhất trong model picker. Model thật của từng subagent nằm trong file cấu hình riêng của mỗi công cụ (`.claude/agents/`, `.codex/agents/`…).
+> Tên họ model, kiểm tra ngày {{TIERS_DATE}}: chọn bản mới nhất trong model picker. Model thật của từng subagent: Claude Code do plugin token-rules đặt; công cụ khác nằm trong file cấu hình riêng (`.codex/agents/`, `.cursor/agents/`…).
 
 ## Tự chọn model (định tuyến)
 
@@ -368,4 +368,78 @@ Với mỗi yêu cầu, tự phân loại rồi giao đúng vai. Không hỏi ng
 
 {{>commands}}
 {{>thrift}}
+<!-- @end -->
+
+## Rule Antigravity (mẫu .agents/rules/agents.md)
+
+<!-- @template.antigravity -->
+---
+trigger: always_on
+---
+<!-- Mẫu sinh từ plugin token-rules (rules/source.md và models.json). -->
+
+# Quy tắc làm việc cho AI agent
+
+> Rule riêng cho Antigravity. Các mục chung giống AGENTS.md (cùng một nguồn của plugin token-rules), không cần chép tay giữa hai file.
+
+## Model theo bậc trong Antigravity
+
+| Bậc | Dùng cho | Chọn trong Model Picker |
+|---|---|---|
+| Nhẹ | Tìm code, đọc log, chạy test, phân loại | {{AG_LIGHT}} |
+| Chuẩn | Code + test theo brief, tài liệu | {{AG_STANDARD}} |
+| Sâu | Plan, kiến trúc, debug khó, review trước merge | {{AG_DEEP}} |
+| Cao nhất | Chỉ khi bậc Sâu bế tắc, báo người dùng trước | {{AG_TOP}} |
+
+Kiểm tra ngày {{TIERS_DATE}}: chọn bản mới nhất của họ đó trong model picker. Model chat mặc định: bậc Chuẩn.
+
+## Tự chọn model (định tuyến)
+
+Với mỗi yêu cầu, tự phân loại rồi giao đúng vai. Không hỏi người dùng nên dùng model nào.
+
+{{>tasks}}
+
+{{>brief}}
+{{>unsure}}
+
+## Chạy song song
+
+{{>parallel}}
+
+## Chia session & lane (task lớn)
+
+{{>lanes}}
+
+## Khi model hết quota
+
+{{>quota}}
+- Cần đổi model thì ghi `→ Nên đổi sang [model]: lý do` ở đầu câu trả lời rồi chờ người dùng đổi.
+
+## Báo cáo
+
+{{>report}}
+
+## Lệnh và tiết kiệm token
+
+{{>commands}}
+{{>thrift}}
+
+## Riêng cho Antigravity
+
+- Subagent trong `.agents/agents/` của dự án hoặc cấp user `~/.gemini/config/agents/` (cài bằng prompt mục 3 của bộ mẫu): `code-finder` (model: flash), `architect` + `reviewer` (model: inherit).
+  `architect` + `reviewer` dùng `model: inherit` (chạy theo model đang chọn ở picker): tầng `pro` thực tế ra
+  `gemini-3.8-flash-tiered`, còn ghi đích danh tên model thì Antigravity bỏ qua cả subagent (đã thử 06/11/2026).
+- Việc cần model bậc Sâu (plan kiến trúc nhiều file, review trước merge, audit, bug khó): trước khi làm, đưa người
+  dùng chọn 1 trong 2 cách:
+  1. **Đổi picker:** ghi `→ Nên đổi sang Gemini {{antigravity.deep}} (hoặc Claude {{claude.deep}}) ở picker: lý do`, chờ đổi rồi giao
+     `architect`/`reviewer`. Xong việc **luôn** nhắc: `→ Đổi picker về model bậc Chuẩn`.
+  2. **Chuyển sang Claude Code** (có plugin token-rules thì `token-rules:architect`/`reviewer` chạy sẵn bậc Sâu): viết
+     handoff ngắn trong một khối code để người dùng dán sang (mục tiêu, file/thư mục liên quan, đã tìm được gì, việc
+     cần làm, điều kiện xong) rồi dừng.
+- Chỉ ghi `→ [architect / reviewer / code-finder]` khi thật sự đã gọi `invoke_subagent`. Subagent không có trong
+  danh sách hoặc gọi lỗi thì ghi `→ tự làm (không gọi được [tên])` để người dùng biết model nào đang làm.
+  Không có `implementer` riêng: phần code do agent chính làm.
+  Docs ghi custom subagent chạy ở App và CLI; bản IDE chưa chắc nhận. Không gọi được subagent thì khi cần bậc khác
+  model đang dùng, ghi `→ Nên đổi sang [model]: lý do` và chờ người dùng đổi.
+- Quy trình lặp lại dùng workflow: `/plan`, `/implement`, `/review` (trong `.agents/workflows/`).
 <!-- @end -->

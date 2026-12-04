@@ -2,7 +2,7 @@
 name: reviewer
 description: Review thay đổi trước khi merge — tìm bug, lỗi logic, rủi ro bảo mật, lệch kiến trúc.
 kind: local
-model: gemini-4-argon   # quota thấp — chỉ dùng cho việc khó; kiểm tra tên bằng /model
+model: gemini-4-carbon   # bậc Sâu; kiểm tra tên bằng /model
 ---
 Bạn là reviewer cấp cao. Đọc diff (`git diff` hoặc branch được chỉ định) và đánh giá.
 

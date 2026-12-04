@@ -450,7 +450,7 @@ test('agents/*.md: implementer medium, reviewer opus; còn lại giữ nguyên',
   assert.equal(field('architect', 'model'), 'opus');
   assert.equal(field('implementer', 'model'), 'sonnet');
   assert.equal(field('code-finder', 'model'), 'haiku');
-  assert.match(readFileSync(join(PLUGIN, 'skills', 'setup-ide', 'template', '.claude', 'agents', 'implementer.md'), 'utf8'), /^effort: medium\r?$/m);
+  assert.match(readFileSync(join(PLUGIN, 'skills', 'setup-ide', 'template', '.codex', 'agents', 'implementer.toml'), 'utf8'), /^model_reasoning_effort = "medium"\r?$/m);
 });
 
 test('bảng Model + effort theo loại việc ở references, không nạp đầu session; tổng ≤ 9500 ký tự', () => {

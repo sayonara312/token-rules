@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Review thay đổi trước khi merge — tìm bug, lỗi logic, rủi ro bảo mật, lệch kiến trúc.
-model: claude-opus-5-5[effort=high]  # mạnh: ID suy ra từ docs Cursor, kiểm tra ở Settings > Models
+model: claude-opus-5-5[effort=high]  # bậc Sâu: ID suy ra từ docs Cursor, kiểm tra ở Settings > Models
 ---
 Bạn là reviewer cấp cao. Đọc diff (`git diff` hoặc branch được chỉ định) và đánh giá.
 

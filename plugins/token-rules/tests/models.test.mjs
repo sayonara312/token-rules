@@ -152,7 +152,7 @@ test('no model family name outside the places that must carry it', () => {
     '^plugins/token-rules/models\\.json$', '(^|/)tests/',
     '^plugins/token-rules/skills/setup-ide/template/\\.(agents|codex|cursor|gemini|github|windsurf)/',
     // Tạm: bộ mẫu chưa rút gọn và plugin cũ chưa thành bản chuyển đổi.
-    '^plugins/token-rules/skills/setup-ide/template/(README|SETUP-PROMPTS|CLAUDE)\\.md$', '^plugins/nura-setup-ide/',
+    '^plugins/nura-setup-ide/',
   ].join('|'));
   const allowedLine = [
     [/^plugins\/token-rules\/agents\/[\w-]+\.md$/, /^model: [a-z]+\r?$/],

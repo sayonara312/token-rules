@@ -18,10 +18,10 @@
     "nguyên nhân gốc",
     "root cause"
   ],
-  "strongModelPattern": "argon|opus|pro",
+  "strongModelPattern": "carbon|neon|opus|fable",
   "skipIfInputContains": [
     "Chọn model trước",
     "#flash"
   ],
-  "message": "💡 Việc này nên dùng model mạnh: gõ / rồi chọn plan hoặc review, hoặc đổi picker sang Gemini 4 Argon (nhớ đổi lại 3.8 Flash khi xong). Muốn làm luôn bằng Flash: cứ để nó chạy; thêm #flash vào câu để không nhắc. Đang chạy: {model}."
+  "message": "💡 Việc này nên dùng model mạnh: gõ / rồi chọn plan hoặc review, hoặc đổi picker sang Gemini Carbon hoặc Claude Opus (nhớ đổi lại khi xong). Muốn làm luôn bằng model đang chọn: cứ để nó chạy; thêm #flash vào câu để không nhắc. Đang chạy: {model}."
 }

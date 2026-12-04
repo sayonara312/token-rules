@@ -1,6 +1,6 @@
 // Antigravity PreInvocation hook: remind the user to switch to a strong model when a request looks like
-// planning / architecture / review work but the selected model is a cheap one.
-// Rules alone didn't work (Flash skipped the conditional rule), so this is code, not a prompt.
+// planning / architecture / review work but the selected model is below the deep tier.
+// Rules alone didn't work (a light model skipped the conditional rule), so this is code, not a prompt.
 // It only shows a message — it never changes the model or stops the turn.
 // Keywords, the "strong model" pattern and the message live in strong-model-hint.json next to this file.
 import { readFileSync } from 'node:fs';
