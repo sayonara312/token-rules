@@ -5,7 +5,7 @@
 // Reminder only: never blocks; on any problem it prints {} and exits 0.
 import { readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadConfig, loadRouting, modelFamily, lastMainModel, stateDir, turnStatePath, overThreshold } from './lib/config.mjs';
+import { loadConfig, loadRouting, modelFamily, lastMainModel, stateDir, turnStatePath, overThreshold } from '../lib/routing.mjs';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const SEARCH_TOOLS = new Set(['Grep', 'Glob', 'Read']);
@@ -59,11 +59,11 @@ function main(raw) {
       const over = overThreshold(state, cfg);
       if (over.edit && !state.nudged.edit) {
         state.nudged.edit = true;
-        msgs.push(`nura-setup-ide: phiên chính (${model}) đã tự sửa ${state.edits.length} file trong lượt này. Việc code theo brief nên giao \`nura-setup-ide:implementer\` (model ${cfg.tiers.mid}).`);
+        msgs.push(`token-rules: phiên chính (${model}) đã tự sửa ${state.edits.length} file trong lượt này. Việc code theo brief nên giao \`token-rules:implementer\` (model ${cfg.tiers.mid}).`);
       }
       if (over.search && !state.nudged.search) {
         state.nudged.search = true;
-        msgs.push(`nura-setup-ide: phiên chính (${model}) đã tự tìm/đọc ${state.searches} lần trong lượt này. Việc tìm code, đọc log nên giao \`nura-setup-ide:code-finder\` (model ${cfg.tiers.cheap}).`);
+        msgs.push(`token-rules: phiên chính (${model}) đã tự tìm/đọc ${state.searches} lần trong lượt này. Việc tìm code, đọc log nên giao \`token-rules:code-finder\` (model ${cfg.tiers.cheap}).`);
       }
     }
   }

@@ -1,10 +1,10 @@
-// nura-setup-ide doctor: read-only checks that the plugin is installed, its hooks fire, and nothing is
+// token-rules doctor: read-only checks that the plugin is installed, its hooks fire, and nothing is
 // registered twice. Usage: node doctor.mjs [--cwd <project dir>]. Prints one line per check:
 // "OK", "WARN" or "FAIL", then a fix when there is one. Never writes anything.
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { loadConfig, loadRouting, routeFor, detectApp } from '../hooks/lib/config.mjs';
+import { loadConfig, loadRouting, routeFor, detectApp } from '../lib/routing.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const HOME = homedir();
@@ -29,15 +29,15 @@ const manifest = readJson(join(ROOT, '.claude-plugin', 'plugin.json'));
 const hooksJson = readJson(join(ROOT, 'hooks', 'hooks.json'));
 if (manifest && hooksJson) {
   add('OK', 'plugin', `${manifest.name} ${manifest.version} tại ${short(ROOT)} · hook: ${Object.keys(hooksJson.hooks).join(', ')}`);
-} else add('FAIL', 'plugin', `thiếu plugin.json hoặc hooks.json trong ${short(ROOT)}`, 'cài lại: claude plugin install nura-setup-ide@token-rules');
+} else add('FAIL', 'plugin', `thiếu plugin.json hoặc hooks.json trong ${short(ROOT)}`, 'cài lại: claude plugin install token-rules@token-rules');
 
 // 3. enabled in user settings
 const userSettingsPath = join(HOME, '.claude', 'settings.json');
 const userSettings = readJson(userSettingsPath) || {};
-const enabledKey = Object.keys(userSettings.enabledPlugins || {}).find((k) => k.startsWith('nura-setup-ide@'));
+const enabledKey = Object.keys(userSettings.enabledPlugins || {}).find((k) => k.startsWith('token-rules@'));
 if (enabledKey && userSettings.enabledPlugins[enabledKey]) add('OK', 'bật plugin', `${enabledKey} (cấp user)`);
-else add('WARN', 'bật plugin', 'không thấy nura-setup-ide trong enabledPlugins của ~/.claude/settings.json',
-  'có thể bật ở cấp dự án; nếu không thì /plugin → Installed → bật nura-setup-ide');
+else add('WARN', 'bật plugin', 'không thấy token-rules trong enabledPlugins của ~/.claude/settings.json',
+  'có thể bật ở cấp dự án; nếu không thì /plugin → Installed → bật token-rules');
 
 // 4. duplicate hook registrations in settings files
 const settingsFiles = [userSettingsPath, join(HOME, '.claude', 'settings.local.json'),
@@ -65,10 +65,10 @@ else {
     let e; try { e = JSON.parse(line); } catch { continue; }
     const a = e.attachment; if (!a?.hookEvent) continue;
     const body = JSON.stringify(a.content ?? '') + (a.stdout ?? '');
-    if (a.hookEvent === 'SessionStart' && body.includes('nura-setup-ide')) fired.SessionStart = true;
+    if (a.hookEvent === 'SessionStart' && body.includes('token-rules')) fired.SessionStart = true;
     if (a.hookEvent === 'UserPromptSubmit' && body.includes('Model/effort phiên chính')) fired.UserPromptSubmit = true;
     if (a.hookEvent === 'Stop' && body.includes('phiên chính ·')) fired.Stop = true;
-    if (a.hookEvent === 'PostToolUse' && body.includes('nura-setup-ide:')) postToolUse = true;
+    if (a.hookEvent === 'PostToolUse' && body.includes('token-rules:')) postToolUse = true;
   }
   const missing = Object.entries(fired).filter(([, v]) => !v).map(([k]) => k);
   if (!missing.length) add('OK', 'hook chạy', `SessionStart, UserPromptSubmit, Stop đều có trong ${short(transcript)}${postToolUse ? ' (+ PostToolUse đã nhắc)' : ''}`);
@@ -78,11 +78,11 @@ else {
 
 // 6. agents: plugin copies present, stale user-level copies, project overrides
 const pluginAgents = AGENTS.filter((a) => existsSync(join(ROOT, 'agents', `${a}.md`)));
-if (pluginAgents.length === 4) add('OK', 'subagent', `nura-setup-ide:{${AGENTS.join(',')}}`);
+if (pluginAgents.length === 4) add('OK', 'subagent', `token-rules:{${AGENTS.join(',')}}`);
 else add('FAIL', 'subagent', `plugin thiếu agent: ${AGENTS.filter((a) => !pluginAgents.includes(a)).join(', ')}`, 'cài lại plugin');
 const userAgents = AGENTS.filter((a) => existsSync(join(HOME, '.claude', 'agents', `${a}.md`)));
 if (userAgents.length) add('WARN', 'subagent cũ', `~/.claude/agents/ còn ${userAgents.join(', ')} (bản chép tay trước đây)`,
-  'chuyển chúng ra backup để tránh 2 bản cùng vai; plugin đã có nura-setup-ide:<tên>');
+  'chuyển chúng ra backup để tránh 2 bản cùng vai; plugin đã có token-rules:<tên>');
 const projAgents = AGENTS.filter((a) => existsSync(join(CWD, '.claude', 'agents', `${a}.md`)));
 if (projAgents.length) add('OK', 'subagent dự án', `dự án có ${projAgents.join(', ')}: luật dặn dùng bản dự án`);
 
@@ -96,7 +96,7 @@ else add('WARN', 'nguồn luật', '~/.claude/CLAUDE.md còn bản luật chép 
 
 // 8. app, profile and effective per-tier models (preset -> userConfig -> .claude/nura-setup-ide.json)
 add('OK', 'app', detectApp());
-const cfgEntry = Object.entries(userSettings.pluginConfigs || {}).find(([k]) => k.startsWith('nura-setup-ide'))?.[1];
+const cfgEntry = Object.entries(userSettings.pluginConfigs || {}).find(([k]) => k.startsWith('token-rules@'))?.[1];
 const opts = cfgEntry?.options || cfgEntry || {};
 const env = { ...process.env };
 for (const t of ['cheap', 'mid', 'strong']) {

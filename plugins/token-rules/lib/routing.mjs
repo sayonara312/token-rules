@@ -1,4 +1,4 @@
-// Shared helpers for the nura-setup-ide hooks: effective routing config (preset -> userConfig -> project file),
+// Shared helpers for the routing hooks: effective routing config (preset -> userConfig -> project file),
 // app detection, transcript model lookup, prompt classification and per-turn state location.
 // Pure Node, no dependencies. Hooks only ever REMIND; nothing here blocks a tool.
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
+const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const TIERS = ['cheap', 'mid', 'strong'];
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']; // ascending
 const EFFORT_AGENTS = ['code-finder', 'implementer', 'architect', 'reviewer'];
@@ -206,7 +206,7 @@ export function effortFor(agent, text, cfg, routing = loadRouting()) {
 }
 
 export function stateDir(env = process.env) {
-  const dir = env.CLAUDE_PLUGIN_DATA ? join(env.CLAUDE_PLUGIN_DATA, 'turns') : join(tmpdir(), 'nura-setup-ide', 'turns');
+  const dir = env.CLAUDE_PLUGIN_DATA ? join(env.CLAUDE_PLUGIN_DATA, 'turns') : join(tmpdir(), 'token-rules', 'turns');
   mkdirSync(dir, { recursive: true });
   return dir;
 }

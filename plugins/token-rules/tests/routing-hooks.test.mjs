@@ -1,4 +1,4 @@
-// Tests for the nura-setup-ide hooks. Run: node --test "plugins/nura-setup-ide/tests/*.test.mjs"
+// Tests for the routing hooks. Run: node --test "plugins/token-rules/tests/*.test.mjs"
 // Hooks are run as real child processes (stdin JSON in, stdout JSON out), as Claude Code does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +16,10 @@ const SONNET = FIX('transcript-sonnet.jsonl');
 const EMPTY = FIX('transcript-empty.jsonl');
 
 const { loadConfig, modelFamily, detectApp, lastMainModel, classifyPrompt, loadRouting, routeFor, effortFor } =
-  await import(pathToFileURL(join(PLUGIN, 'hooks', 'lib', 'config.mjs')).href);
+  await import(pathToFileURL(join(PLUGIN, 'lib', 'routing.mjs')).href);
 
 const pick = (r) => ({ tier: r.tier, model: r.model, effort: r.effort });
-const tmp = () => mkdtempSync(join(tmpdir(), 'nura-test-'));
+const tmp = () => mkdtempSync(join(tmpdir(), 'routing-test-'));
 
 // Clean env: the tests run inside Claude Code itself, so drop anything that would leak in.
 function baseEnv(extra = {}) {
@@ -156,8 +156,8 @@ test('tool-counter: opus sửa 3 file khác nhau → nhắc ở lần 3, không 
   assert.equal(ctx(edit(env, 'a.js')), undefined);
   assert.equal(ctx(edit(env, 'b.js')), undefined);
   const third = ctx(edit(env, 'c.js'));
-  assert.match(third, /nura-setup-ide: phiên chính \(claude-opus-5-5\) đã tự sửa 3 file/);
-  assert.match(third, /nura-setup-ide:implementer/);
+  assert.match(third, /token-rules: phiên chính \(claude-opus-5-5\) đã tự sửa 3 file/);
+  assert.match(third, /token-rules:implementer/);
   assert.match(third, /model sonnet/);
   assert.equal(ctx(edit(env, 'd.js')), undefined);
 });
@@ -169,7 +169,7 @@ test('tool-counter: sửa lại cùng 1 file không tính thêm', () => {
 
 test('tool-counter: input có agent_id → không đếm', () => {
   const env = baseEnv({ CLAUDE_PLUGIN_DATA: tmp() });
-  for (const f of ['a.js', 'b.js', 'c.js', 'd.js']) assert.equal(ctx(edit(env, f, { agent_id: 'ag1', agent_type: 'nura-setup-ide:implementer' })), undefined);
+  for (const f of ['a.js', 'b.js', 'c.js', 'd.js']) assert.equal(ctx(edit(env, f, { agent_id: 'ag1', agent_type: 'token-rules:implementer' })), undefined);
   assert.equal(ctx(edit(env, 'e.js')), undefined); // mới 1 file của phiên chính
   assert.equal(ctx(edit(env, 'f.js')), undefined);
   assert.ok(ctx(edit(env, 'g.js')), 'đủ 3 file của phiên chính mới nhắc');
@@ -179,7 +179,7 @@ test('tool-counter: đã giao Agent trong lượt → không nhắc', () => {
   const env = baseEnv({ CLAUDE_PLUGIN_DATA: tmp() });
   edit(env, 'a.js');
   edit(env, 'b.js');
-  counter(env, { tool_name: 'Agent', tool_input: { subagent_type: 'nura-setup-ide:code-finder' } });
+  counter(env, { tool_name: 'Agent', tool_input: { subagent_type: 'token-rules:code-finder' } });
   assert.equal(ctx(edit(env, 'c.js')), undefined);
   assert.equal(ctx(edit(env, 'd.js')), undefined);
 });
@@ -205,7 +205,7 @@ test('tool-counter: tìm nhiều lần → nhắc code-finder đúng 1 lần', (
   const hits = outs.filter(Boolean);
   assert.equal(hits.length, 1);
   assert.match(hits[0], /tự tìm\/đọc 8 lần/);
-  assert.match(hits[0], /nura-setup-ide:code-finder/);
+  assert.match(hits[0], /token-rules:code-finder/);
   assert.match(hits[0], /model haiku/);
 });
 
@@ -250,17 +250,17 @@ function promptCtx(transcript, prompt, cwd = tmp()) {
 test('model-context: opus + việc tìm kiếm → gợi ý code-finder', () => {
   const t = promptCtx(OPUS, 'tìm file cấu hình ở đâu');
   assert.match(t, /^Model\/effort phiên chính .*claude-opus-5-5/);
-  assert.match(t, /Gợi ý tầng: việc này thuộc tầng rẻ \(khớp: "tìm file"\) → giao `nura-setup-ide:code-finder` \(haiku, effort low\), đừng tự làm bằng claude-opus-5-5\./);
+  assert.match(t, /Gợi ý tầng: việc này thuộc tầng rẻ \(khớp: "tìm file"\) → giao `token-rules:code-finder` \(haiku, effort low\), đừng tự làm bằng claude-opus-5-5\./);
 });
 
 test('model-context: opus + việc code → gợi ý implementer theo model dự án', () => {
   const cwd = projectWith({ tiers: { mid: 'haiku' } });
-  assert.match(promptCtx(OPUS, 'implement tính năng đăng nhập', cwd), /tầng vừa \(khớp: "implement"\) → giao `nura-setup-ide:implementer` \(haiku, effort medium\)/);
+  assert.match(promptCtx(OPUS, 'implement tính năng đăng nhập', cwd), /tầng vừa \(khớp: "implement"\) → giao `token-rules:implementer` \(haiku, effort medium\)/);
 });
 
 test('model-context: sonnet + việc kiến trúc → gợi ý tầng mạnh', () => {
   const t = promptCtx(SONNET, 'lên kiến trúc cho module X');
-  assert.match(t, /Gợi ý tầng: việc thuộc tầng mạnh \(khớp: "kiến trúc"\) → giao `nura-setup-ide:architect` \(opus, effort high\) \/ `reviewer` \(opus, effort xhigh\)/);
+  assert.match(t, /Gợi ý tầng: việc thuộc tầng mạnh \(khớp: "kiến trúc"\) → giao `token-rules:architect` \(opus, effort high\) \/ `reviewer` \(opus, effort xhigh\)/);
 });
 
 test('model-context: prompt trung tính, hoặc model đã đúng tầng → không có Gợi ý tầng', () => {
@@ -279,7 +279,7 @@ test('model-context: lượt đầu chưa có model → giữ câu cũ, không g
 // ---------- (d) session-start ----------
 
 function sessionStart(env, cwd = tmp(), source = 'startup') {
-  return runHook('session-start.mjs', { session_id: 's1', cwd, source, hook_event_name: 'SessionStart' }, baseEnv({ CLAUDE_PLUGIN_DATA: tmp(), ...env }));
+  return runHook('routing-session-start.mjs', { session_id: 's1', cwd, source, hook_event_name: 'SessionStart' }, baseEnv({ CLAUDE_PLUGIN_DATA: tmp(), ...env }));
 }
 
 test('session-start: desktop → nhắc opusplan trong settings.json không có tác dụng', () => {
@@ -305,17 +305,17 @@ test('session-start: cloud → không tự nâng lên Opus', () => {
 
 test('session-start: dự án profile critical → reviewer bắt buộc + trạng thái', () => {
   const out = sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'cli' }, projectWith({ profile: 'critical' }));
-  assert.match(ctx(out), /nura-setup-ide:reviewer/);
+  assert.match(ctx(out), /token-rules:reviewer/);
   assert.match(ctx(out), /Dự án dùng profile critical/);
   assert.match(out.systemMessage, /profile: critical \(dự án\)/);
   // tầng vừa = opus khác mặc định sonnet → dặn truyền model
-  assert.match(ctx(out), /`nura-setup-ide:implementer`, truyền tham số `model: "opus"`/);
+  assert.match(ctx(out), /`token-rules:implementer`, truyền tham số `model: "opus"`/);
 });
 
 test('session-start: truyền model so với mặc định của agent bằng tiers hiệu lực', () => {
   const out = sessionStart({ CLAUDE_PLUGIN_OPTION_MODEL_STRONG: 'sonnet' });
-  assert.match(ctx(out), /`nura-setup-ide:architect`, truyền tham số `model: "sonnet"`/);
-  assert.doesNotMatch(ctx(out), /`nura-setup-ide:code-finder`, truyền/);
+  assert.match(ctx(out), /`token-rules:architect`, truyền tham số `model: "sonnet"`/);
+  assert.doesNotMatch(ctx(out), /`token-rules:code-finder`, truyền/);
 });
 
 test('session-start: file dự án hỏng → vẫn chạy, status có cảnh báo; resume không nạp context', () => {
@@ -459,7 +459,7 @@ test('model-context: tìm hiểu trên mạng → không gợi ý code-finder; t
 
 test('model-context: opus + việc vặt → gợi ý haiku, effort low; việc khó; trung tính không thêm gì', () => {
   const t = promptCtx(OPUS, 'đổi tên hàm foo');
-  assert.match(t, /Gợi ý effort: .*`nura-setup-ide:implementer`.*haiku, effort low/);
+  assert.match(t, /Gợi ý effort: .*`token-rules:implementer`.*haiku, effort low/);
   assert.match(t, /\(việc vặt; khớp: "đổi tên"\)/);
   assert.doesNotMatch(t, /Gợi ý tầng/);
   assert.match(promptCtx(OPUS, 'sửa bug race condition trong queue'), /implementer` \(sonnet, effort high\)/);
@@ -476,5 +476,5 @@ test('hooks.json: có PostToolUse đúng matcher, giữ hook cũ', () => {
   for (const ev of ['SessionStart', 'SubagentStop', 'Stop', 'UserPromptSubmit', 'PostToolUse']) assert.ok(h[ev], ev);
   assert.equal(h.PostToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Read|Agent|Task');
   assert.match(h.PostToolUse[0].hooks[0].command, /tool-counter\.mjs/);
-  assert.equal(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version, '1.5.0');
+  assert.equal(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version, '2.0.0');
 });

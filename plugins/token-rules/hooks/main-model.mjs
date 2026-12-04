@@ -4,7 +4,7 @@
 // If this turn's per-turn state (written by tool-counter.mjs) shows an expensive main model over the
 // self-work threshold without delegating, appends a warning. Display only: never blocks; on any problem it says so and exits 0.
 import { readFileSync } from 'node:fs';
-import { loadConfig, loadRouting, modelFamily, lastMainModel, readTurnState, overThreshold } from './lib/config.mjs';
+import { loadConfig, loadRouting, modelFamily, lastMainModel, readTurnState, overThreshold } from '../lib/routing.mjs';
 
 function isRealUserMessage(entry) {
   if (entry.type !== 'user' || entry.isMeta) return false;

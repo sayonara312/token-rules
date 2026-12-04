@@ -11,7 +11,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { loadConfig, loadRouting, routeFor, detectApp } from './lib/config.mjs';
+import { loadConfig, loadRouting, routeFor, detectApp } from '../lib/routing.mjs';
 
 const ROOT = process.env.CLAUDE_PLUGIN_ROOT || join(import.meta.dirname, '..');
 const MARKER = /^## Tự chọn model/m;
@@ -28,7 +28,7 @@ const APP_RULES = {
   cli: 'opusplan có tác dụng (Opus khi plan mode, Sonnet khi code); đổi bằng /model.',
   cloud: 'Session cloud: giữ đúng tầng session tổng đã giao; không tự nâng lên Opus.',
 };
-const REVIEW_RULE = 'Dự án dùng profile critical: mọi thay đổi code phải qua `nura-setup-ide:reviewer` trước khi báo xong.';
+const REVIEW_RULE = 'Dự án dùng profile critical: mọi thay đổi code phải qua `token-rules:reviewer` trước khi báo xong.';
 
 const ROUTING_RULE = 'Khi giao subagent, truyền `model` và `effort` theo loại việc; không chắc thì để mặc định của agent. Việc vặt giao implementer (tầng rẻ, effort low); chỉ dùng xhigh/max cho audit/bảo mật/kiến trúc lớn.';
 
@@ -50,7 +50,7 @@ function routingBlock(config, compact) {
     }
     lines.push(line);
   }
-  return `## Model + effort theo loại việc (plugin nura-setup-ide)\n\n${lines.join('\n')}\n${ROUTING_RULE}`;
+  return `## Model + effort theo loại việc (plugin token-rules)\n\n${lines.join('\n')}\n${ROUTING_RULE}`;
 }
 
 const read = (p) => readFileSync(p, 'utf8');
@@ -74,7 +74,7 @@ function main(raw) {
   const app = detectApp();
 
   const overrides = AGENTS.filter((a) => models[a.tier] !== a.def).map(
-    (a) => `- Khi gọi \`nura-setup-ide:${a.name}\`, truyền tham số \`model: "${models[a.tier]}"\` (cấu hình của máy/dự án này, mặc định là ${a.def}).`,
+    (a) => `- Khi gọi \`token-rules:${a.name}\`, truyền tham số \`model: "${models[a.tier]}"\` (cấu hình của máy/dự án này, mặc định là ${a.def}).`,
   );
   const tierLine = `Model theo tầng trên máy này: rẻ=${models.cheap} · vừa=${models.mid} · mạnh=${models.strong}.`;
 
@@ -82,11 +82,11 @@ function main(raw) {
   const parts = [];
   if (!own) parts.push(read(join(ROOT, 'skills', 'setup-ide', 'template', 'AGENTS.md')));
   parts.push(read(join(ROOT, 'rules', 'claude-code.md')));
-  parts.push(`## Model theo tầng (plugin nura-setup-ide)\n\n${tierLine}\n${overrides.join('\n')}`.trim());
+  parts.push(`## Model theo tầng (plugin token-rules)\n\n${tierLine}\n${overrides.join('\n')}`.trim());
   const extra = [];
   if (APP_RULES[app]) extra.push(`- App (${app}): ${APP_RULES[app]}`);
   if (config.requireReview) extra.push(`- ${REVIEW_RULE}`);
-  if (extra.length) parts.push(`## Theo app và dự án (plugin nura-setup-ide)\n\n${extra.join('\n')}`);
+  if (extra.length) parts.push(`## Theo app và dự án (plugin token-rules)\n\n${extra.join('\n')}`);
   // Routing block goes after the tier block; over LIMIT -> shrink it first (compact, then drop), never the main rules.
   const withBlock = (block) => {
     const all = [...parts];
@@ -104,7 +104,7 @@ function main(raw) {
   const rulesFrom = !own ? 'luật: plugin'
     : own.startsWith(cwd) ? `luật: dự án (${own.slice(cwd.length + 1).replace(/\\/g, '/')})`
     : 'luật: ~/.claude/CLAUDE.md';
-  const status = `nura-setup-ide ${version} · node ${process.version} · ${rulesFrom} · app: ${app} · profile: ${config.profile} (${config.sources.profile}) · rẻ=${models.cheap} vừa=${models.mid} mạnh=${models.strong}${note}`;
+  const status = `token-rules ${version} · node ${process.version} · ${rulesFrom} · app: ${app} · profile: ${config.profile} (${config.sources.profile}) · rẻ=${models.cheap} vừa=${models.mid} mạnh=${models.strong}${note}`;
 
   if (input.source === 'resume') return { systemMessage: status };
   return {
@@ -118,6 +118,6 @@ process.stdin.setEncoding('utf8');
 process.stdin.on('data', (c) => { raw += c; });
 process.stdin.on('end', () => {
   let out;
-  try { out = main(raw); } catch (err) { out = { systemMessage: `nura-setup-ide SessionStart lỗi: ${err.message} → chạy /nura-setup-ide:doctor` }; }
+  try { out = main(raw); } catch (err) { out = { systemMessage: `token-rules SessionStart lỗi: ${err.message} → chạy /token-rules:doctor` }; }
   process.stdout.write(JSON.stringify(out));
 });

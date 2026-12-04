@@ -1,15 +1,35 @@
 {
   "name": "token-rules",
   "displayName": "Token rules",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "R1 một session một kết quả, R2 model rẻ để làm, model mạnh để nghĩ: nạp luật đầu session và nhắc khi session chạm ngân sách, context lớn hoặc đang chạy model đắt",
   "author": {
     "name": "Trọng Phan"
   },
   "repository": "https://github.com/sayonara312/token-rules",
   "license": "MIT",
-  "keywords": [
-    "tokens",
-    "hooks"
-  ]
+  "keywords": ["tokens", "hooks", "subagent", "model-routing"],
+  "userConfig": {
+    "model_cheap": {
+      "type": "string",
+      "title": "Model tầng rẻ (code-finder)",
+      "description": "Tìm code, đọc log, chạy test. Mặc định haiku.",
+      "options": ["haiku", "sonnet", "opus"],
+      "default": "haiku"
+    },
+    "model_mid": {
+      "type": "string",
+      "title": "Model tầng vừa (implementer, reviewer diff nhỏ)",
+      "description": "Viết code + test theo brief. Mặc định sonnet.",
+      "options": ["haiku", "sonnet", "opus"],
+      "default": "sonnet"
+    },
+    "model_strong": {
+      "type": "string",
+      "title": "Model tầng mạnh (architect, reviewer)",
+      "description": "Plan, kiến trúc, review. Mặc định opus; hết quota thì hạ xuống sonnet.",
+      "options": ["haiku", "sonnet", "opus", "fable"],
+      "default": "opus"
+    }
+  }
 }
