@@ -1,81 +1,81 @@
 ---
 trigger: always_on
 ---
-<!-- Mẫu sinh từ plugin token-rules (rules/source.md và models.json). -->
+<!-- Template generated from the token-rules plugin (rules/source.en.md and models.json). -->
 
-# Quy tắc làm việc cho AI agent
+# Working rules for AI agents
 
-> Rule riêng cho Antigravity. Các mục chung giống AGENTS.md (cùng một nguồn của plugin token-rules), không cần chép tay giữa hai file.
+> Rule file for Antigravity only. The shared sections match AGENTS.md (same source in the token-rules plugin); no hand copying between the two files. Answer the user in the language they write in.
 
-## Model theo bậc trong Antigravity
+## Model per tier in Antigravity
 
-| Bậc | Dùng cho | Chọn trong Model Picker |
+| Tier | Use for | Pick in the Model Picker |
 |---|---|---|
-| Nhẹ | Tìm code, đọc log, chạy test, phân loại | Gemini Hydrogen |
-| Chuẩn | Code + test theo brief, tài liệu | Orchestrator hoặc Claude Sonnet |
-| Sâu | Plan, kiến trúc, debug khó, review trước merge | Gemini Carbon hoặc Claude Opus |
-| Cao nhất | Chỉ khi bậc Sâu bế tắc, báo người dùng trước | Gemini Neon với thinking High hoặc Extra |
+| Light | Find code, read logs, run tests, triage | Gemini Hydrogen |
+| Standard | Code + tests from a brief, docs | Orchestrator or Claude Sonnet |
+| Deep | Plan, architecture, hard debugging, pre-merge review | Gemini Carbon or Claude Opus |
+| Top | Only when the Deep tier is stuck; tell the user first | Gemini Neon with High or Extra thinking |
 
-Kiểm tra ngày 28/11/2026: chọn bản mới nhất của họ đó trong model picker. Model chat mặc định: bậc Chuẩn.
+Checked 2026-12-04: pick the newest version of that family in the model picker. Default chat model: Standard tier.
 
-## Tự chọn model (định tuyến)
+## Automatic model selection (routing)
 
-Với mỗi yêu cầu, tự phân loại rồi giao đúng vai. Không hỏi người dùng nên dùng model nào.
+For every request, classify it yourself and give it to the right role. Do not ask the user which model to use.
 
-| Việc | Vai | Bậc, effort |
+| Task | Role | Tier, effort |
 |---|---|---|
-| Tìm code, đọc log, chạy test, phân loại | code-finder | Nhẹ; sai nhiều → Chuẩn |
-| Plan, kiến trúc, BA, debug chưa rõ, task > 3 file | architect | Sâu |
-| Code + test theo brief, bug đã rõ, tài liệu | implementer | Chuẩn, medium (khó: high); refactor lớn: Sâu |
-| Review, trước merge, audit bảo mật | reviewer | Sâu, high; diff nhỏ: Chuẩn, medium; audit: xhigh |
-| Hỏi đáp ngắn, sửa 1–2 dòng | tự làm | đang chạy |
-| Bậc Sâu bế tắc | architect, reviewer | Cao nhất, báo trước |
+| Find code, read logs, run tests, triage | code-finder | Light; often wrong → Standard |
+| Plan, architecture, analysis, unclear bug, task > 3 files | architect | Deep |
+| Code + tests from a brief, known bug, docs | implementer | Standard, medium (hard: high); large refactor: Deep |
+| Review, pre-merge, security audit | reviewer | Deep, high; small diff: Standard, medium; audit: xhigh |
+| Short questions, 1–2 line edits | yourself | current |
+| Deep tier is stuck | architect, reviewer | Top; tell the user first |
 
-Task lớn: code-finder → architect → **chờ người dùng duyệt** → implementer → reviewer. Agent chạy nhiều giờ: Sâu.
+Large task: code-finder → architect → **wait for user approval** → implementer → reviewer. Agent running for hours: Deep.
 
-- Chia việc cho subagent thì đầu câu trả lời ghi `→ [vai · model · effort]: lý do` (không biết thì `?`); không chia việc thì bỏ.
-- Brief: mục tiêu · phạm vi file (file:line) · ràng buộc · điều kiện xong. Subagent không thấy lịch sử.
-- Không chắc: lỗi lộ ngay (có test) thì chọn thấp rồi nâng; lộ muộn (plan, review) thì chọn cao.
+- When delegating to a subagent, start your reply with `→ [role · model · effort]: reason` (unknown: `?`); otherwise omit it.
+- Brief: goal · file scope (file:line) · constraints · done condition. Subagents see no history.
+- Unsure: if a mistake shows at once (there are tests), start low and move up; if it shows late (plan, review), start high.
 
-## Chạy song song
+## Parallel work
 
-- Chỉ song song việc độc lập (không chung file, đã chốt API contract), mỗi luồng một worktree, tối đa ~3.
+- Run in parallel only independent work (no shared files, API contract agreed), one worktree per stream, at most ~3.
 
-## Chia session & lane (task lớn)
+## Sessions and lanes (large tasks)
 
-- Task lớn: session tổng chỉ điều phối theo phase và lane; lane sau mở khi lane trước qua build/test.
+- Large task: the lead session only coordinates, by phase and lane; the next lane opens when the previous one passes build/test.
 
-## Khi model hết quota
+## When a model's quota runs out
 
-- Claude Code: mọi model chung hạn mức, hạ một bậc.
-- Codex, Cursor, Antigravity: thử model cùng bậc trước, rồi mới hạ bậc.
-- Hết cả công cụ: chuyển công cụ khác, để lại bàn giao ngắn.
-- Cần đổi model thì ghi `→ Nên đổi sang [model]: lý do` ở đầu câu trả lời rồi chờ người dùng đổi.
+- Claude Code: all models share one limit; move down one tier.
+- Codex, Cursor, Antigravity: try another model of the same tier first, then move down a tier.
+- Whole tool exhausted: switch tools and leave a short handoff.
+- When the model has to change, write `→ Please switch to [model]: reason` at the start of your reply and wait for the user to switch.
 
-## Báo cáo
+## Reporting
 
-- Xong thì báo: đã đổi gì (file:line) · test, kết quả · còn dang dở.
+- When done, report: what changed (file:line) · tests and results · what is unfinished.
 
-## Lệnh và tiết kiệm token
+## Commands and token saving
 
-- Lệnh build/test/lint đọc từ package.json, pyproject, *.csproj, Makefile…, không đoán.
-- Output ngắn, đọc theo đoạn, không đọc lại; không cài skill/MCP ít dùng.
+- Read build/test/lint commands from package.json, pyproject, *.csproj, Makefile…; do not guess.
+- Keep output short, read in sections, do not re-read; do not install rarely used skills/MCP servers.
 
-## Riêng cho Antigravity
+## Antigravity only
 
-- Subagent trong `.agents/agents/` của dự án hoặc cấp user `~/.gemini/config/agents/` (cài bằng prompt mục 3 của bộ mẫu): `code-finder` (model: flash), `architect` + `reviewer` (model: inherit).
-  `architect` + `reviewer` dùng `model: inherit` (chạy theo model đang chọn ở picker): tầng `pro` thực tế ra
-  `gemini-3.8-flash-tiered`, còn ghi đích danh tên model thì Antigravity bỏ qua cả subagent (đã thử 06/11/2026).
-- Việc cần model bậc Sâu (plan kiến trúc nhiều file, review trước merge, audit, bug khó): trước khi làm, đưa người
-  dùng chọn 1 trong 2 cách:
-  1. **Đổi picker:** ghi `→ Nên đổi sang Gemini Carbon (hoặc Claude Opus) ở picker: lý do`, chờ đổi rồi giao
-     `architect`/`reviewer`. Xong việc **luôn** nhắc: `→ Đổi picker về model bậc Chuẩn`.
-  2. **Chuyển sang Claude Code** (có plugin token-rules thì `token-rules:architect`/`reviewer` chạy sẵn bậc Sâu): viết
-     handoff ngắn trong một khối code để người dùng dán sang (mục tiêu, file/thư mục liên quan, đã tìm được gì, việc
-     cần làm, điều kiện xong) rồi dừng.
-- Chỉ ghi `→ [architect / reviewer / code-finder]` khi thật sự đã gọi `invoke_subagent`. Subagent không có trong
-  danh sách hoặc gọi lỗi thì ghi `→ tự làm (không gọi được [tên])` để người dùng biết model nào đang làm.
-  Không có `implementer` riêng: phần code do agent chính làm.
-  Docs ghi custom subagent chạy ở App và CLI; bản IDE chưa chắc nhận. Không gọi được subagent thì khi cần bậc khác
-  model đang dùng, ghi `→ Nên đổi sang [model]: lý do` và chờ người dùng đổi.
-- Quy trình lặp lại dùng workflow: `/plan`, `/implement`, `/review` (trong `.agents/workflows/`).
+- Subagents in the project's `.agents/agents/` or the user-level `~/.gemini/config/agents/` (installed with the prompt in section 3 of the template set): `code-finder` (model: flash), `architect` + `reviewer` (model: inherit).
+  `architect` + `reviewer` use `model: inherit` (they run on the model selected in the picker): the `pro` tier actually resolves to
+  `gemini-3.8-flash-tiered`, and naming a model explicitly makes Antigravity ignore the whole subagent (tested 2026-11-06).
+- Work that needs a Deep-tier model (multi-file architecture plan, pre-merge review, audit, hard bug): before starting, let the user
+  pick one of two ways:
+  1. **Change the picker:** write `→ Please switch the picker to Gemini Carbon (or Claude Opus): reason`, wait, then delegate to
+     `architect`/`reviewer`. When done, **always** remind: `→ Switch the picker back to a Standard-tier model`.
+  2. **Move to Claude Code** (with the token-rules plugin, `token-rules:architect`/`reviewer` already run at the Deep tier): write a
+     short handoff in a code block for the user to paste (goal, files/folders involved, findings so far, work to do,
+     done condition), then stop.
+- Write `→ [architect / reviewer / code-finder]` only when you really called `invoke_subagent`. If the subagent is not in the
+  list or the call fails, write `→ doing it myself (could not call [name])` so the user knows which model is working.
+  There is no separate `implementer`: the main agent writes the code.
+  The docs say custom subagents run in the App and CLI; the IDE may not support them. If you cannot call a subagent and need
+  a different tier from the current model, write `→ Please switch to [model]: reason` and wait for the user to switch.
+- Use workflows for repeated processes: `/plan`, `/implement`, `/review` (in `.agents/workflows/`).

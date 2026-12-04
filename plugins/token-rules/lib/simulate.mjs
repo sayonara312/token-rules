@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Mô phỏng 2 quy tắc cốt lõi trên lịch sử transcript:
-//  R1 "một session, một kết quả": session (file main) chạm $BUDGET hoặc context CTX thì tách sang session mới,
-//     session mới bắt đầu bằng phần nạp sẵn + bàn giao HANDOFF token.
-//  R2 "model rẻ để làm": mọi lượt bậc Sâu ngoài architect/reviewer tính theo giá model tham chiếu (models.json).
-// Giả định: số lượt gọi và output giữ nguyên (cùng khối lượng việc). Đây là mô phỏng, không phải đo thật.
+// Simulates the 2 core rules on transcript history:
+//  R1 "one session, one outcome": when a session (main file) reaches $BUDGET or context CTX it splits into a new session,
+//     and the new session starts with the preloaded part + a HANDOFF-token handoff.
+//  R2 "a cheaper model does the work": every deep-tier call outside architect/reviewer is priced at the reference model's price (models.json).
+// Assumption: the number of calls and the output stay the same (same amount of work). This is a simulation, not a measurement.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -11,6 +11,7 @@ import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { callCost, ctxOf, DEEP_OK } from './audit.mjs';
 import { thresholds } from './config.mjs';
+import { t } from './i18n.mjs';
 import { MODELS, MODEL_WARNINGS, familyOf, priceOf, isUnknown } from './models.mjs';
 
 const T = thresholds();
@@ -36,18 +37,18 @@ async function readCalls(file, since, seen, unknown) {
   return calls;
 }
 
-// Trả về [chi phí thật, chi phí R1, chi phí R1+R2, số lần tách]
+// Returns { real cost, R1 cost, R1+R2 cost, number of splits }
 export function simulateFile(calls, { agentType = 'main', rules = SIM } = {}) {
   if (!calls.length) return { real: 0, r1: 0, r12: 0, splits: 0 };
   const prefix = Math.min(...calls.map((c) => ctxOf(c.u)));
   let real = 0, r1 = 0, r12 = 0, splits = 0;
-  let base = 0;          // context thật tại thời điểm tách gần nhất
-  let start = prefix;    // context khởi đầu của session mô phỏng hiện tại
+  let base = 0;          // real context at the most recent split
+  let start = prefix;    // starting context of the current simulated session
   let segCost = 0;
   for (const { model, u } of calls) {
     real += callCost(model, u).cost;
     const ctx = ctxOf(u);
-    if (ctx < base) base = Math.max(prefix, ctx - (start - prefix)); // context thật tụt (compact) → tụt theo
+    if (ctx < base) base = Math.max(prefix, ctx - (start - prefix)); // real context dropped (compact) → drop with it
     let sim = Math.min(ctx, start + Math.max(0, ctx - base));
     const isMain = agentType === 'main';
     if ((sim > rules.ctx || (isMain && segCost > rules.budget)) && sim > prefix + rules.handoff) {
@@ -57,7 +58,7 @@ export function simulateFile(calls, { agentType = 'main', rules = SIM } = {}) {
       sim = start;
       segCost = 0;
     }
-    // Giữ nguyên phần ghi cache và output; phần đọc cache co lại theo context mô phỏng.
+    // Cache writes and output stay the same; cache reads shrink with the simulated context.
     const write = u.cache_creation_input_tokens || 0;
     const su = { ...u, cache_read_input_tokens: Math.max(0, sim - write - (u.input_tokens || 0)) };
     const c1 = callCost(model, su).cost;
@@ -90,7 +91,7 @@ async function main() {
       const sd = path.join(pdir, id, 'subagents');
       if (fs.existsSync(sd)) for (const f of fs.readdirSync(sd).filter((x) => x.endsWith('.jsonl'))) {
         let agentType = '?';
-        try { agentType = JSON.parse(fs.readFileSync(path.join(sd, f.replace(/\.jsonl$/, '.meta.json')), 'utf8')).agentType ?? '?'; } catch { /* không có meta */ }
+        try { agentType = JSON.parse(fs.readFileSync(path.join(sd, f.replace(/\.jsonl$/, '.meta.json')), 'utf8')).agentType ?? '?'; } catch { /* no meta */ }
         add(simulateFile(await readCalls(path.join(sd, f), since, seen, unknown), { agentType }));
       }
       if (row.real) rows.push(row);
@@ -100,14 +101,14 @@ async function main() {
   const real = sum('real'), r1 = sum('r1'), r12 = sum('r12');
   const $ = (x) => `$${x.toFixed(0)}`;
   const pct = (x) => `${((1 - x / real) * 100).toFixed(1)}%`;
-  console.log(`MÔ PHỎNG (không phải đo thật) · ${rows.length} session · ngân sách $${SIM.budget}, trần context ${SIM.ctx / 1e3}K, bàn giao ${SIM.handoff / 1e3}K`);
-  console.log(`Thật ${$(real)} | chỉ R1 ${$(r1)} (giảm ${pct(r1)}) | R1+R2 ${$(r12)} (giảm ${pct(r12)}) | gấp ${(real / r12).toFixed(1)} lần`);
+  console.log(t('simulate.header', { sessions: rows.length, budget: SIM.budget, ctx: SIM.ctx / 1e3, handoff: SIM.handoff / 1e3 }));
+  console.log(t('simulate.totals', { real: $(real), r1: $(r1), p1: pct(r1), r12: $(r12), p12: pct(r12), x: (real / r12).toFixed(1) }));
   const over = (k) => rows.filter((r) => r[k] > 20).length;
-  console.log(`Session > $20: thật ${over('real')} → R1+R2 ${over('r12')}`);
-  console.log('Top 10 session (thật → R1+R2, số lần tách):');
-  for (const r of [...rows].sort((x, y) => y.real - x.real).slice(0, 10)) console.log(`  ${r.project.replace(/^[A-Za-z]--/, '').slice(0, 40).padEnd(40)} ${r.id.slice(0, 8)} ${$(r.real).padStart(5)} → ${$(r.r12).padStart(4)}  tách ${r.splits}`);
-  if (unknown.size) console.log(`Model chưa biết (không đoán bậc, không đoán giá): ${[...unknown].join(', ')}`);
-  for (const w of MODEL_WARNINGS) console.log(`Khai model bị bỏ qua: ${w}`);
+  console.log(t('simulate.over', { real: over('real'), r12: over('r12') }));
+  console.log(t('simulate.top'));
+  for (const r of [...rows].sort((x, y) => y.real - x.real).slice(0, 10)) console.log(`  ${r.project.replace(/^[A-Za-z]--/, '').slice(0, 40).padEnd(40)} ${r.id.slice(0, 8)} ${$(r.real).padStart(5)} → ${$(r.r12).padStart(4)}  ${t('simulate.split', { n: r.splits })}`);
+  if (unknown.size) console.log(t('common.unknownModels', { list: [...unknown].join(', ') }));
+  for (const w of MODEL_WARNINGS) console.log(t('common.modelOverrideIgnored', { warning: w }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

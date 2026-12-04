@@ -1,7 +1,7 @@
 {
   "name": "model-selection-rule",
   "version": "2.0.0",
-  "description": "Đã gộp vào plugin token-rules (skill token-rules:model-selection-rule). Bản này để trống, gỡ đi.",
+  "description": "Merged into the token-rules plugin (skill token-rules:model-selection-rule). This version is empty; remove it.",
   "author": {
     "name": "Trọng Phan"
   },

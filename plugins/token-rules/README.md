@@ -1,42 +1,48 @@
 # token-rules (plugin)
 
-Cài đặt, bảng cấu hình và cách chuyển từ bản cũ: [README gốc](../../README.md). File này tả phần **chia việc** (gộp từ
-`nura-setup-ide`), chỉ dành cho Claude Code và mặc định tắt. Phần này ở vị trí mới chưa được chạy trong session thật.
+**English** · [Tiếng Việt](README.vi.md)
+
+Installation, the configuration table and upgrading from old versions: [root README](../../README.md). This file describes
+**delegation** (merged from `nura-setup-ide`), which is for Claude Code only and off by default. In its new place this part
+has not yet been run in a real session.
 
 ```bash
 claude plugin marketplace add sayonara312/token-rules
 claude plugin install token-rules@token-rules
 ```
 
-## Chia việc cho subagent
+## Delegation to subagents
 
-Bật bằng `routing`, `showModel`, `nudge` (xem [Cấu hình](../../README.md#cấu-hình)). Cần `node` 20.11 trở lên trong PATH.
+Turn it on with `routing`, `showModel`, `nudge` (see [Configuration](../../README.md#configuration)). Needs `node` 20.11 or later in PATH.
 
-| Thành phần | Khoá | Làm gì |
+| Part | Key | What it does |
 |---|---|---|
-| Hook `SessionStart` | `routing` | Nạp khối "Giao việc" (4 vai, cách viết brief) và dòng theo app (desktop, cloud); hiện dòng trạng thái `token-rules <ver> · node · luật: … · rẻ/vừa/mạnh` |
-| 4 subagent | luôn có | `token-rules:code-finder` (bậc Nhẹ) · `:architect` (Sâu) · `:implementer` (Chuẩn, effort medium) · `:reviewer` (Sâu, effort high) |
-| Hook `UserPromptSubmit` | `routing` | Đưa model, effort thật của lượt trước vào context cho dòng `→ [... · model · effort]`; thêm "Gợi ý tầng" / "Gợi ý effort" theo từ khoá của việc |
-| Hook `PostToolUse` | `nudge` | Đếm file phiên chính tự sửa và lần tự tìm trong lượt; model bậc Sâu trở lên vượt ngưỡng mà chưa giao subagent thì nhắc một lần. Chỉ nhắc, không chặn |
-| Hook `Stop` / `SubagentStop` | `showModel` | Hiện `↳ phiên chính · …` / `↳ <agent> · …` với model, effort, token |
+| `SessionStart` hook | `routing` | Loads the "Delegation" block (4 roles, how to write a brief) and a per-app line (desktop, cloud); shows a status line `token-rules <ver> · node · rules: … · light/standard/deep` |
+| 4 subagents | always present | `token-rules:code-finder` (Light tier) · `:architect` (Deep) · `:implementer` (Standard, effort medium) · `:reviewer` (Deep, effort high) |
+| `UserPromptSubmit` hook | `routing` | Puts the real model and effort of the previous turn into context for the `→ [... · model · effort]` line, when they change, with a hint, after a compaction, or every 10th prompt; adds a tier hint / effort hint based on keywords in the task |
+| `PostToolUse` hook | `nudge` | Counts the files the main session edits itself and its own searches in a turn; if a Deep-tier model or higher passes the threshold without delegating, reminds once. It only reminds, never blocks |
+| `Stop` / `SubagentStop` hooks | `showModel` | Shows `↳ main session · …` / `↳ <agent> · …` with model, effort, tokens |
 
-- Model và effort theo loại việc nằm ở [`config/routing.json`](config/routing.json): mỗi vai có mặc định (bậc, effort) và rule
-  theo từ khoá (đổi tên, typo thì xuống bậc Nhẹ; race condition thì effort high; audit, bảo mật thì xhigh). Bảng đọc được ở
-  [`references/models.md`](skills/model-selection-rule/references/models.md). Tên model của mỗi bậc lấy từ [`models.json`](models.json).
-- Tắt các khoá không gỡ được 4 subagent: Claude Code luôn nạp `agents/` của plugin đang bật (chưa kiểm chứng cách khác).
-- Dự án hoặc `~/.claude/CLAUDE.md` đã có mục `## Tự chọn model` hay `## Giao việc` thì plugin không nạp bảng vai; đã có
-  `R1. Một session, một kết quả` ở file cấp user thì không nạp R1/R2.
-- `settings.json` cấp user đã đăng ký `hooks/subagent-model.mjs` thì hook `SubagentStop` của plugin im.
+- Model and effort per kind of work are in [`config/routing.json`](config/routing.json): each role has a default (tier, effort) and
+  keyword rules (rename or typo moves down to the Light tier; race condition raises effort to high; audit or security to xhigh). A readable table is in
+  [`references/models.md`](skills/model-selection-rule/references/models.md). The model name of each tier comes from [`models.json`](models.json).
+- Turning the keys off does not remove the 4 subagents: Claude Code always loads `agents/` of an enabled plugin (no other way has been verified).
+- If the project or `~/.claude/CLAUDE.md` already has a `## Automatic model selection` or `## Delegation (token-rules)` section, the plugin
+  does not load its role table; if the user-level file already has `R1. One session, one outcome`, it does not load R1/R2.
+- If the user-level `settings.json` already registers `hooks/subagent-model.mjs`, the plugin's `SubagentStop` hook stays silent.
 
-## Skill đi kèm
+## Bundled skills
 
-| Skill | Làm gì |
+| Skill | What it does |
 |---|---|
-| `/token-rules:model-selection-rule` | R1/R2, chọn model theo loại việc, quản lý session |
-| `/token-rules:setup-ide` | Thêm mục "Dự án này" vào AGENTS.md, dọn bản cũ cấp user, cài [bộ mẫu](skills/setup-ide/template/README.md) cho công cụ khác |
-| `/token-rules:doctor` | Kiểm tra chỉ đọc: node, plugin bật, khoá đang bật, hook có chạy, bản cũ trùng, nguồn luật |
+| `/token-rules:model-selection-rule` | R1/R2, choosing a model by kind of work, session management |
+| `/token-rules:setup-ide` | Adds a "This project" section to AGENTS.md, cleans up old user-level versions, installs the [template set](skills/setup-ide/template/README.md) for other tools |
+| `/token-rules:doctor` | Read-only check: node, plugin enabled, keys that are on, hooks firing, duplicate old versions, where the rules come from |
 
-## Sửa luật
+`doctor` and `setup-ide` are run by command; in Claude Code they no longer start from a plain sentence.
 
-Chỉ sửa [`rules/source.md`](rules/source.md), rồi chạy `node scripts/build.mjs` trong thư mục plugin: SKILL.md, `references/`,
-mẫu AGENTS.md và rule Antigravity được sinh lại, test so từng byte.
+## Editing the rules
+
+Edit [`rules/source.en.md`](rules/source.en.md) (the original) and its translations (`rules/source.<lang>.md`), then run
+`node scripts/build.mjs` in the plugin directory: SKILL.md, `references/`, the AGENTS.md template and the Antigravity rule are
+regenerated, and a test compares them byte for byte. Translating: see [`docs/i18n/glossary.md`](../../docs/i18n/glossary.md).

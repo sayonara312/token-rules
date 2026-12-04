@@ -1,22 +1,28 @@
 #!/usr/bin/env node
-// Sinh các file chữ từ rules/source.md, models.json (bản gốc, không lấy phần tự khai trên máy) và config/routing.json.
-//   node scripts/build.mjs           ghi các file
-//   node scripts/build.mjs --check   chỉ báo file lệch, exit 1
+// Generates the shipped (English) text files from rules/source.en.md, models.json (the original, without this machine's user declarations) and config/routing.json.
+//   node scripts/build.mjs           write the files
+//   node scripts/build.mjs --check   only report files that differ, exit 1
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULTS } from '../lib/config.mjs';
+import { DEFAULT_LANG, t, withLang } from '../lib/i18n.mjs';
+import { tierName } from '../lib/models.mjs';
+import { loadRoutingFor } from '../lib/routing.mjs';
 import { render, ruleVars, nameOf, priceFor, keyFor } from '../lib/rules.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const json = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 
 const COLUMNS = { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor', antigravity: 'Antigravity' };
-const date = (iso) => iso.split('-').reverse().join('/');
+const date = (iso) => {
+  const [y, m, d] = iso.split('-');
+  return t('build.date', { y, m, d });
+};
 const table = (head, rows) => [head, head.map(() => '---'), ...rows].map((r) => `| ${r.join(' | ')} |`).join('\n');
 const usd = (n) => `${Number.isInteger(n) ? n : n.toFixed(2)} USD`;
 
-// Tên kèm nhà cung cấp, theo cách model picker của công cụ ghi.
+// Name with the vendor, the way the tool's model picker writes it.
 function label(data, tool, key) {
   const name = nameOf(data, key);
   if (tool === 'codex') return `GPT ${name}`;
@@ -27,18 +33,18 @@ function label(data, tool, key) {
 
 function cell(data, tool, tier) {
   let keys = Object.entries(data[tool].families).filter(([, t]) => t === tier).map(([key]) => key);
-  // Model bậc cao nhất của Claude không liệt kê cho Antigravity (hook vẫn nhận nó).
+  // Claude's top-tier model is not listed for Antigravity (the hook still recognises it).
   if (tool === 'antigravity') keys = keys.filter((key) => data.claude.families[key] !== 'top');
-  // Công cụ không có họ riêng cho bậc này: chữ viết tay trong source.md.
+  // The tool has no family of its own for this tier: hand-written text in the rules source.
   if (!keys.length) return render(`cell.${tool}.${tier}`, {}, data);
   const suffix = tool === 'antigravity' && tier === 'top' ? render('suffix.antigravity.top', {}, data) : '';
-  return keys.map((key) => label(data, tool, key)).join(' hoặc ') + suffix;
+  return keys.map((key) => label(data, tool, key)).join(t('build.or')) + suffix;
 }
 
-const tierTable = (data) => table(['Bậc', ...Object.values(COLUMNS)],
-  Object.entries(data.tierNames).map(([tier, name]) => [name, ...Object.keys(COLUMNS).map((tool) => cell(data, tool, tier))]));
+const tierTable = (data) => table([t('build.tier'), ...Object.values(COLUMNS)],
+  data.tiers.map((tier) => [tierName(tier), ...Object.keys(COLUMNS).map((tool) => cell(data, tool, tier))]));
 
-// Mỗi họ Claude một dòng (bản đứng đầu bảng giá), từ bậc cao xuống; model có giá theo độ dài prompt thêm một dòng.
+// One row per Claude family (the first entry in the price table), from the top tier down; a model with long-prompt pricing gets one more row.
 function claudeModels(data) {
   return Object.keys(data.claude.families).reverse().flatMap((key) => {
     const id = Object.keys(data.claude.prices).find((m) => m.includes(`-${key}-`));
@@ -60,17 +66,21 @@ const longTraps = (data) => claudeModels(data).filter((m) => m.long).map((m) => 
 }, data)).join('\n');
 
 function routingTable(routing, data) {
-  return table(['Vai', 'Mặc định', 'Đổi theo từ khoá'], Object.entries(routing.taskRouting).map(([agent, spec]) => {
+  return table([t('build.role'), t('build.default'), t('build.byKeyword')], Object.entries(routing.taskRouting).map(([agent, spec]) => {
     const model = (slot) => keyFor(data, 'claude', routing.profiles.default.tiers[slot]);
     const of = (r) => `${r.model || model(r.tier || spec.default.tier)}/${r.effort || spec.default.effort}`;
     return [agent, of(spec.default), spec.rules.map((r) => `${of(r)}: ${r.when.join(', ')}`).join(' · ')];
   }));
 }
 
-// Đường dẫn trong plugin → nội dung.
-export function build() {
+// Path inside the plugin → content. Shipped files are always English; another language only previews the text.
+export function build(code = DEFAULT_LANG) {
+  return withLang(code, () => generate(code));
+}
+
+function generate(code) {
   const data = json('models.json');
-  const routing = json('config/routing.json');
+  const routing = loadRoutingFor(code);
   const skill = ruleVars({ tool: 'skill', thresholds: DEFAULTS, data });
   const price = (tier) => priceFor('claude', tier, data);
   const vars = {
@@ -84,7 +94,7 @@ export function build() {
     DEEP_CACHE: usd(price('deep')[2]),
     TOP_OUTPUT: usd(price('top')[1]),
     DEEP_OUTPUT: usd(price('deep')[1]),
-    ...Object.fromEntries(Object.keys(data.tierNames).map((tier) => [`AG_${tier.toUpperCase()}`, cell(data, 'antigravity', tier)])),
+    ...Object.fromEntries(data.tiers.map((tier) => [`AG_${tier.toUpperCase()}`, cell(data, 'antigravity', tier)])),
   };
   return {
     'skills/model-selection-rule/SKILL.md': `${render('skill', skill, data)}\n`,
@@ -107,10 +117,10 @@ function main() {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, text);
     }
-    console.log(`${check ? 'lệch' : 'đã ghi'}: ${rel} (${Buffer.byteLength(text)} B)`);
+    console.log(t(check ? 'build.differs' : 'build.written', { rel, bytes: Buffer.byteLength(text) }));
   }
   if (check && stale) process.exitCode = 1;
-  else if (!stale) console.log('Các file sinh đã khớp.');
+  else if (!stale) console.log(t('build.upToDate'));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

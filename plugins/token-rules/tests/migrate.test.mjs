@@ -1,4 +1,5 @@
-// Chuyển đổi: bản stub của plugin cũ, migrate trong HOME tạm, doctor, manifest và link trong tài liệu.
+import './lang-vi.mjs'; // must come first: the language is cached on first use
+// Conversion: the old plugin's stub, migrate in a temporary HOME, doctor, manifest and links in the docs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ const write = (file, content) => {
 const files = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !['.git', '.claude', 'node_modules'].includes(e.name))
   .flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name), base) : [path.relative(base, path.join(dir, e.name)).replaceAll('\\', '/')]));
 const clean = Object.fromEntries(Object.entries(process.env)
-  .filter(([k]) => !/^(TOKEN_RULES_|CLAUDE_PLUGIN_|CLAUDE_CODE_(ENTRYPOINT|REMOTE)$|PLUGIN_ROOT$)/.test(k)));
+  .filter(([k]) => !/^(TOKEN_RULES_(?!LANG$)|CLAUDE_PLUGIN_|CLAUDE_CODE_(ENTRYPOINT|REMOTE)$|PLUGIN_ROOT$)/.test(k)));
 function machine() {
   const home = tmp();
   const claude = path.join(home, '.claude');
@@ -26,7 +27,7 @@ function machine() {
 }
 const script = (name, args, env) => spawnSync(process.execPath, [path.join(root, 'scripts', name), ...args], { env, encoding: 'utf8' });
 
-// ---------- bản stub ----------
+// ---------- stub ----------
 
 test('stub nura: chỉ một hook SessionStart in lời nhắc chuyển, không nạp context', () => {
   const stub = path.join(repo, 'plugins', 'nura-setup-ide');
@@ -46,6 +47,22 @@ test('stub nura: chỉ một hook SessionStart in lời nhắc chuyển, không 
   assert.deepEqual([manifest.version, manifest.userConfig], ['2.0.0', undefined]);
 });
 
+test('stub nura: lời nhắc tiếng Việt mặc định (người dùng cũ chỉ dùng tiếng Việt), tiếng Anh khi TOKEN_RULES_LANG=en', () => {
+  const stub = path.join(repo, 'plugins', 'nura-setup-ide');
+  const run = (lang) => {
+    const env = Object.fromEntries(Object.entries(machine().env).filter(([k]) => k !== 'TOKEN_RULES_LANG'));
+    if (lang) env.TOKEN_RULES_LANG = lang;
+    return JSON.parse(execSync(`"${process.execPath}" "${path.join(stub, 'hooks', 'notice.mjs')}"`, { input: '{}', env, encoding: 'utf8' })).systemMessage;
+  };
+  for (const lang of [undefined, 'vi']) {
+    const text = run(lang);
+    assert.match(text, /^nura-setup-ide đã gộp vào plugin token-rules/);
+    assert.match(text, /"language": "vi"/);
+  }
+  assert.match(run('en'), /^nura-setup-ide was merged into the token-rules plugin/);
+  assert.doesNotMatch(run('en'), /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i);
+});
+
 test('stub model-selection-rule: chỉ còn manifest 2.0.0', () => {
   const stub = path.join(repo, 'plugins', 'model-selection-rule');
   assert.deepEqual(files(stub), ['.claude-plugin/plugin.json']);
@@ -54,11 +71,11 @@ test('stub model-selection-rule: chỉ còn manifest 2.0.0', () => {
 
 // ---------- migrate ----------
 
-test('migrate --from nura: ghi ba khoá vào config.json mới trong HOME tạm', () => {
+test('migrate --from nura: ghi bốn khoá vào config.json mới trong HOME tạm', () => {
   const m = machine();
   const r = script('migrate.mjs', ['--from', 'nura'], m.env);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(json(m.config), { routing: true, showModel: true, nudge: true });
+  assert.deepEqual(json(m.config), { routing: true, showModel: true, nudge: true, language: 'vi' });
   assert.match(r.stdout, /\/plugin configure token-rules@token-rules/);
 });
 
@@ -66,11 +83,20 @@ test('migrate: không ghi đè khoá người dùng đã đặt, giữ khoá kh�
   const m = machine();
   write(m.config, { routing: false, nudge: { maxSelfEdits: 9 }, budget: 20 });
   const r = script('migrate.mjs', ['--from', 'nura'], m.env);
-  assert.deepEqual(json(m.config), { routing: false, nudge: { maxSelfEdits: 9 }, budget: 20, showModel: true });
+  assert.deepEqual(json(m.config), { routing: false, nudge: { maxSelfEdits: 9 }, budget: 20, showModel: true, language: 'vi' });
   assert.match(r.stdout, /Giữ nguyên khoá đã đặt: routing, nudge/);
   const before = fs.readFileSync(m.config, 'utf8');
   assert.match(script('migrate.mjs', ['--from', 'nura'], m.env).stdout, /Không ghi gì/);
   assert.equal(fs.readFileSync(m.config, 'utf8'), before);
+});
+
+test('migrate: không ghi đè language người dùng đã đặt', () => {
+  const m = machine();
+  write(m.config, { language: 'en' });
+  const r = script('migrate.mjs', ['--from', 'nura'], m.env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(json(m.config), { language: 'en', routing: true, showModel: true, nudge: true });
+  assert.match(r.stdout, /Giữ nguyên khoá đã đặt: language/);
 });
 
 test('migrate: config hỏng thì không ghi và exit 1; thiếu --from cũng vậy', () => {
@@ -132,7 +158,7 @@ test('doctor: hook cũ mà plugin đã tự im (cấp user) không bị báo tr�
   assert.match(doctor(m), /OK +hook trùng/);
   write(settings, reg('subagent-model', 'main-model'));
   assert.match(doctor(m), /WARN +hook trùng/);
-  // Plugin chỉ tự im với settings.json cấp user: đăng ký ở file khác vẫn chạy 2 lần.
+  // The plugin only goes silent for the user-level settings.json: registered in another file it still runs twice.
   write(settings, {});
   write(path.join(m.claude, 'settings.local.json'), reg('subagent-model'));
   assert.match(doctor(m), /WARN +hook trùng/);
@@ -173,12 +199,12 @@ test('doctor: tên thư mục transcript thay mọi ký tự không phải chữ
   assert.match(doctor(m, cwd), /OK +hook chạy +SessionStart đều có/);
 });
 
-// ---------- manifest và tài liệu ----------
+// ---------- manifest and docs ----------
 
-test('manifest của mọi công cụ: 2.0.1, đường dẫn skills và hooks có thật', () => {
+test('manifest của mọi công cụ: 2.1.0, đường dẫn skills và hooks có thật', () => {
   for (const dir of ['.claude-plugin', '.cursor-plugin', '.antigravity-plugin']) {
     const manifest = json(root, dir, 'plugin.json');
-    assert.equal(manifest.version, '2.0.1', dir);
+    assert.equal(manifest.version, '2.1.0', dir);
     for (const key of ['skills', 'hooks']) if (manifest[key]) assert.ok(fs.existsSync(path.join(root, manifest[key])), `${dir} ${manifest[key]}`);
   }
   for (const { source, name } of json(repo, '.claude-plugin', 'marketplace.json').plugins) {
@@ -187,8 +213,8 @@ test('manifest của mọi công cụ: 2.0.1, đường dẫn skills và hooks c
 });
 
 test('link tương đối trong file .md đều trỏ tới file có thật', () => {
-  // rules/source.md bỏ qua: link trong đó tính theo chỗ của file được sinh ra.
-  const broken = files(repo).filter((f) => f.endsWith('.md') && !f.endsWith('rules/source.md')).flatMap((f) =>
+  // rules/source.<lang>.md is skipped: links in it are resolved relative to the generated file.
+  const broken = files(repo).filter((f) => f.endsWith('.md') && !/rules\/source\.\w+\.md$/.test(f.replaceAll('\\', '/'))).flatMap((f) =>
     [...fs.readFileSync(path.join(repo, f), 'utf8').matchAll(/\]\(([^)\s]+)\)/g)]
       .map((m) => m[1].split('#')[0])
       .filter((to) => to && !/^[a-z]+:/i.test(to) && !fs.existsSync(path.join(repo, path.dirname(f), to)))

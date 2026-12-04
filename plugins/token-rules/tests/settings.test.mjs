@@ -1,5 +1,6 @@
-// Bật/tắt từng khoá cấu hình, thứ tự đè, im trong Codex/Cursor, và im khi còn bản cũ.
-// Hook chạy bằng tiến trình con thật, HOME và CLAUDE_CONFIG_DIR đều là thư mục tạm.
+import './lang-vi.mjs'; // must come first: the language is cached on first use
+// Each config key on/off, override order, silence in Codex/Cursor, and silence while an old version is installed.
+// Hooks run as real child processes; HOME and CLAUDE_CONFIG_DIR are both temporary directories.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,9 +19,9 @@ const write = (file, content) => {
   return file;
 };
 const clean = Object.fromEntries(Object.entries(process.env)
-  .filter(([k]) => !/^(TOKEN_RULES_|CLAUDE_PLUGIN_|CLAUDE_CODE_(ENTRYPOINT|REMOTE)$|PLUGIN_ROOT$)/.test(k)));
+  .filter(([k]) => !/^(TOKEN_RULES_(?!LANG$)|CLAUDE_PLUGIN_|CLAUDE_CODE_(ENTRYPOINT|REMOTE)$|PLUGIN_ROOT$)/.test(k)));
 
-// Máy giả: HOME riêng, ~/.claude riêng.
+// Fake machine: its own HOME and its own ~/.claude.
 function machine(extra = {}) {
   const home = tmp();
   const claude = path.join(home, '.claude');
@@ -40,7 +41,7 @@ const run = (file, input, env, args = []) => {
   return out ? JSON.parse(out) : {};
 };
 
-// ---------- lớp cấu hình ----------
+// ---------- config layers ----------
 
 test('mặc định: rules và guard bật; routing, showModel, nudge tắt', () => {
   const s = loadSettings(tmp(), {});
@@ -110,11 +111,11 @@ test('file dự án cũ vẫn đọc; có file mới thì dùng file mới; file
 
 test('userConfig trong manifest: mọi khoá mặc định "auto" để không đè lớp dưới', () => {
   const { userConfig } = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.deepEqual(Object.keys(userConfig), ['rules', 'guard', 'routing', 'show_model', 'nudge', 'model_cheap', 'model_mid', 'model_strong']);
+  assert.deepEqual(Object.keys(userConfig), ['rules', 'guard', 'routing', 'show_model', 'nudge', 'language', 'model_cheap', 'model_mid', 'model_strong']);
   for (const [key, o] of Object.entries(userConfig)) assert.deepEqual([o.default, o.options[0]], ['auto', 'auto'], key);
 });
 
-// ---------- hook theo từng khoá ----------
+// ---------- hooks per key ----------
 
 const startup = (cwd) => ({ session_id: 's', source: 'startup', cwd });
 const context = (out) => out.hookSpecificOutput?.additionalContext ?? out.additional_context;
@@ -152,7 +153,7 @@ test('guard tắt: token-guard và Antigravity guard im', () => {
   assert.deepEqual(run('antigravity.mjs', call, machine({ TOKEN_RULES_GUARD: 'off' }).env, ['guard']), {});
 });
 
-// Mỗi hook chỉ dành cho Claude Code: khoá điều khiển nó và một input làm nó lên tiếng khi khoá bật.
+// Each hook is for Claude Code only: the key that controls it, and an input that makes it speak when the key is on.
 const claudeHooks = {
   'session-start.mjs': ['routing', () => startup(tmp())],
   'model-context.mjs': ['routing', () => ({ session_id: 's', transcript_path: OPUS, cwd: tmp(), prompt: 'tìm file cấu hình ở đâu' })],
@@ -161,7 +162,7 @@ const claudeHooks = {
   'tool-counter.mjs': ['nudge', () => ({ session_id: 's', prompt_id: 'p', transcript_path: OPUS, cwd: project({ nudge: { maxSelfEdits: 1 } }), tool_name: 'Edit', tool_input: { file_path: 'a.js' } })],
 };
 const ALL_ON = { TOKEN_RULES_ROUTING: '1', TOKEN_RULES_SHOW_MODEL: '1', TOKEN_RULES_NUDGE: '1' };
-// SessionStart còn nạp R1/R2 cho mọi công cụ: tắt "rules" để chỉ xét phần dành riêng cho Claude Code.
+// SessionStart also loads R1/R2 for every tool: turn "rules" off to look only at the Claude Code part.
 const only = (file, env) => (file === 'session-start.mjs' ? { TOKEN_RULES_RULES: '0', ...env } : env);
 
 for (const [file, [key, input]] of Object.entries(claudeHooks)) {
@@ -172,7 +173,7 @@ for (const [file, [key, input]] of Object.entries(claudeHooks)) {
     const others = Object.fromEntries(Object.entries(ALL_ON).filter(([k]) => k !== `TOKEN_RULES_${ENV_KEY[key]}`));
     const off = { ...input(), cwd: tmp() };
     const partial = run(file, off, machine(only(file, others)).env);
-    // SessionStart còn dòng trạng thái khi khoá khác bật, nhưng không nạp context.
+    // SessionStart still shows the status line when another key is on, but loads no context.
     if (file === 'session-start.mjs') assert.equal(context(partial), undefined);
     else assert.deepEqual(partial, {});
     assert.deepEqual(run(file, off, machine(only(file, {})).env), {});
@@ -206,7 +207,7 @@ test('Codex và Cursor chỉ nhận R1/R2, không nhận khối chia việc hay 
   }
 });
 
-// ---------- phải im ----------
+// ---------- must stay silent ----------
 
 test('settings.json đã đăng ký hooks/subagent-model.mjs: bỏ riêng phần SubagentStop', () => {
   for (const command of ['node ~/.claude/hooks/subagent-model.mjs', 'node "C:\\x\\.claude\\hooks\\subagent-model.mjs"']) {
@@ -286,7 +287,7 @@ test('file dự án tên cũ không bật, tắt khoá nào; profile, tiers, ng�
   assert.deepEqual([on.routing, on.nudge], [true, true]);
 });
 
-// ---------- bản cũ chỉ tính khi thật sự chạy cho thư mục này ----------
+// ---------- an old version only counts when it really runs for this directory ----------
 
 const SAYONARA = 'token-rules@sayonara-setup';
 const NURA = 'nura-setup-ide@token-rules';
@@ -347,7 +348,7 @@ for (const scope of ['project', 'local']) {
   });
 }
 
-// ---------- file dự án nới lỏng thì người dùng phải thấy ----------
+// ---------- a project file that loosens things must be visible to the user ----------
 
 const rollout = '/x/rollout-1.jsonl';
 

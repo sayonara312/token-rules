@@ -5,6 +5,7 @@
 // Prints {} unless "showModel" is on, outside Claude Code, or when settings.json already registers a copy of this hook.
 import { readFileSync } from 'node:fs';
 import { settingsRegisters } from '../lib/config.mjs';
+import { t } from '../lib/i18n.mjs';
 import { claudeFeature } from '../lib/tools.mjs';
 
 const USER_HOOK = /hooks[\\/]+subagent-model\.mjs/;
@@ -14,7 +15,7 @@ function main(raw) {
   if (!claudeFeature(input, 'showModel') || settingsRegisters(USER_HOOK)) return null;
   const file = input.agent_transcript_path;
   const name = input.agent_type || 'subagent';
-  if (!file) return `${name}: không có agent_transcript_path`;
+  if (!file) return t('subagentModel.noTranscript', { name });
 
   const models = new Map();
   let effort = null;
@@ -28,8 +29,8 @@ function main(raw) {
     if (msg?.usage?.output_tokens) outputTokens += msg.usage.output_tokens;
     if (!effort) effort = line.match(/"effort":"([a-z]+)"/)?.[1] ?? null;
   }
-  const modelText = [...models].map(([m, n]) => `${m} ×${n}`).join(', ') || 'chưa thấy model';
-  return `↳ ${name} · ${modelText} · effort ${effort ?? '?'} · ${outputTokens} token output`;
+  const modelText = [...models].map(([m, n]) => `${m} ×${n}`).join(', ') || t('hook.noModel');
+  return t('subagentModel.line', { name, models: modelText, effort: effort ?? '?', tokens: outputTokens });
 }
 
 let raw = '';

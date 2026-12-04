@@ -1,110 +1,121 @@
 ---
 name: setup-ide
-description: Cài hoặc cập nhật bộ cấu hình chia model + subagent (SetupIDE) — dọn bản chép tay cũ ở cấp user, thêm mục "Dự án này" vào AGENTS.md của dự án, và cài cho công cụ khác (Codex, Cursor, Copilot, Windsurf, Gemini CLI, Antigravity). Dùng khi người dùng nói "setup ide", "cài SetupIDE", "cài luật chia model cho dự án này", "cập nhật cấu hình từ bộ mẫu", hoặc gọi /setup-ide. Chạy lại được, không nhân đôi nội dung.
-argument-hint: "[project|user|check] [công cụ...]"
+description: Install or update the model-split + subagent configuration set (SetupIDE) — clean up old hand-copied versions at user level, add a "This project" section to the project's AGENTS.md, and install for other tools (Codex, Cursor, Copilot, Windsurf, Gemini CLI, Antigravity). Use when the user says "setup ide", "install SetupIDE", "set up model routing rules for this project", "update the config from the template set", "cài SetupIDE", "cài luật chia model cho dự án này", "cập nhật cấu hình từ bộ mẫu", or calls /setup-ide. Safe to run again; content is not duplicated.
+argument-hint: "[project|user|check] [tool...]"
+disable-model-invocation: true
 ---
 
 # setup-ide
 
-Bộ mẫu đi kèm plugin, ở `${CLAUDE_PLUGIN_ROOT}/skills/setup-ide/template` (gọi tắt `$SRC`). Tài liệu chi tiết:
-`$SRC/README.md`, `$SRC/SETUP-PROMPTS.md`; trong đó `<BỘ_MẪU>` hiểu là `$SRC`.
+Answer in the language the user writes in.
 
-## Với Claude Code, plugin đã lo hết
+The template set ships with the plugin in `${CLAUDE_PLUGIN_ROOT}/skills/setup-ide/template` (called `$SRC` below). Details:
+`$SRC/README.md`, `$SRC/SETUP-PROMPTS.md`; there `<TEMPLATE_DIR>` means `$SRC`.
 
-Cài plugin là đủ, không cần chép gì:
-- **Bật tính năng**: chia việc (`routing`), hiện model thật (`showModel`) và nhắc tự làm (`nudge`) mặc định tắt; bật trong
-  `/plugin configure token-rules@token-rules`, `~/.token-rules/config.json` hoặc `.claude/token-rules.json` của dự án.
-- **Luật**: hook `SessionStart` nạp R1/R2, khi bật `routing` thêm khối "Giao việc". Dự án hoặc `~/.claude/CLAUDE.md` đã có
-  mục chia việc riêng ("## Tự chọn model" hoặc "## Giao việc") thì plugin không nạp bảng vai của nó.
-- **Subagent**: `token-rules:code-finder` / `:architect` / `:implementer` / `:reviewer`.
-- **Hook** hiện model + effort: SubagentStop, UserPromptSubmit, Stop; PostToolUse nhắc giao subagent khi model đắt tự làm quá nhiều.
-- **Model theo tầng**: `userConfig` (`/plugin configure token-rules@token-rules`).
-- Kiểm tra: `/token-rules:doctor`.
+## For Claude Code the plugin already does everything
 
-Vì vậy skill này **không** chép `.claude/agents/`, `.claude/hooks/`, `.claude/settings.local.json` hay luật chung vào
-`CLAUDE.md` cho Claude Code — làm vậy sẽ thành 2 bản (hook hiện 2 lần, sửa luật trong plugin không có tác dụng).
+Installing the plugin is enough; copy nothing:
+- **Features**: delegation (`routing`), showing the real model (`showModel`) and the self-work nudge (`nudge`) are off by
+  default; turn them on in `/plugin configure token-rules@token-rules`, `~/.token-rules/config.json` or the project's
+  `.claude/token-rules.json`.
+- **Rules**: the `SessionStart` hook loads R1/R2, plus the "Delegation" block when `routing` is on. If the project or
+  `~/.claude/CLAUDE.md` already has its own delegation section ("## Automatic model selection" or "## Delegation (token-rules)";
+  in Vietnamese "## Tự chọn model" or "## Giao việc"), the plugin does not load its role table.
+- **Subagents**: `token-rules:code-finder` / `:architect` / `:implementer` / `:reviewer`.
+- **Hooks** that show model + effort: SubagentStop, UserPromptSubmit, Stop; PostToolUse reminds to delegate when an expensive model does too much itself.
+- **Model per tier**: `userConfig` (`/plugin configure token-rules@token-rules`).
+- Check: `/token-rules:doctor`.
 
-## Chọn chế độ
+So this skill does **not** copy `.claude/agents/`, `.claude/hooks/`, `.claude/settings.local.json` or the shared rules into
+`CLAUDE.md` for Claude Code — that would create two copies (hooks shown twice, editing the plugin rules has no effect).
 
-Lấy từ đối số; không có thì đoán theo câu của người dùng, vẫn không rõ thì hỏi một câu.
+## Choose the mode
 
-| Chế độ | Khi nào | Làm theo |
+Take it from the arguments; otherwise infer it from the user's words; if still unclear, ask one question.
+
+| Mode | When | Follow |
 |---|---|---|
-| `project` (mặc định) | Thêm thông tin dự án / cài cho công cụ khác trong repo đang mở | Mục **A** |
-| `user` | Dọn bản cũ cấp user; cài cấp user cho công cụ khác | Mục **B** |
-| `check` | Kiểm tra sau khi cài | Mục **C** |
+| `project` (default) | Add project facts / install for other tools in the open repo | Section **A** |
+| `user` | Clean up old user-level versions; user-level install for other tools | Section **B** |
+| `check` | Verify after installing | Section **C** |
 
-Công cụ khác (Codex, Cursor, Copilot, Windsurf, Gemini CLI, Antigravity) chỉ cài khi người dùng nêu tên: lấy phần của
-công cụ đó theo `$SRC/SETUP-PROMPTS.md` mục 1 bước 2 (project) hoặc mục 3 bước 3 (user).
+Install other tools (Codex, Cursor, Copilot, Windsurf, Gemini CLI, Antigravity) only when the user names them: take that
+tool's part from `$SRC/SETUP-PROMPTS.md` section 1 step 2 (project) or section 3 step 3 (user).
 
-## Quy tắc chung (mọi chế độ ghi file)
+## Common rules (every mode that writes files)
 
-1. Đọc `$SRC/README.md`, `$SRC/AGENTS.md` và file đích hiện có trước khi so.
-2. Mỗi file mẫu so với file đích:
-   - Chưa có → tạo mới.
-   - Đã có phần lấy từ bộ mẫu (mục "Phân tầng model", "Tự chọn model", "Riêng cho <công cụ>", "Dự án này", hoặc
-     file subagent cùng tên) → cập nhật đúng phần đó, không thêm bản thứ hai.
-   - Đã có nhưng là nội dung riêng của dự án/người dùng → không ghi đè, không chèn vào giữa: nối vào cuối.
-   - JSON/TOML → gộp theo key, giữ mọi key cũ; key nào đổi hành vi đang có (vd. `model`) thì nêu rõ và hỏi.
-3. Không xoá: thứ cần bỏ thì chuyển vào `~/.claude/backup-setup-ide-<ngày>/` (cấp user) hoặc `<file>.bak` (dự án).
-4. Cho người dùng xem diff/tóm tắt của tất cả thay đổi và **chờ duyệt** rồi mới ghi.
-5. Không commit, không sửa code của dự án. Dự án có quy định riêng về file instruction thì theo dự án.
-6. Sửa `~/.claude/settings.json` hoặc `~/.claude/CLAUDE.md` có thể bị auto mode chặn (Self-Modification):
-   không lách; báo người dùng và đưa đoạn text để họ dán hoặc cho phép.
-7. Agent không đọc được ngoài thư mục dự án → tạm chép `$SRC` vào `_setup-ide/` ở gốc dự án, cài xong thì xoá.
+1. Read `$SRC/README.md`, `$SRC/AGENTS.md` and the existing target file before comparing.
+2. Compare each template file with the target:
+   - Missing → create it.
+   - Already has a part taken from the template set (sections "Model tiers", "Automatic model selection", "<Tool> only",
+     "This project", or a subagent file of the same name) → update that part only; do not add a second copy.
+     Older Vietnamese installs use these headings for the same sections; treat them the same:
+     "Phân tầng model", "Tự chọn model", "Riêng cho <công cụ>", "Dự án này".
+   - Exists but is the project's/user's own content → do not overwrite or insert in the middle: append at the end.
+   - JSON/TOML → merge by key and keep every old key; if a key changes current behaviour (e.g. `model`), say so and ask.
+3. Do not delete: move what must go into `~/.claude/backup-setup-ide-<date>/` (user level) or `<file>.bak` (project).
+4. Show the user a diff/summary of all changes and **wait for approval** before writing.
+5. Do not commit or edit project code. If the project has its own rules about instruction files, follow them.
+6. Editing `~/.claude/settings.json` or `~/.claude/CLAUDE.md` may be blocked by auto mode (Self-Modification):
+   do not work around it; tell the user and give them the text to paste or to allow.
+7. If the agent cannot read outside the project folder → copy `$SRC` to `_setup-ide/` at the project root, delete it after installing.
 
-## A. Dự án (`project`)
+## A. Project (`project`)
 
-- `AGENTS.md` ở gốc dự án: thêm/cập nhật mục **"Dự án này"** — ngôn ngữ/framework, lệnh build/test/lint đọc từ
-  package.json / pyproject / *.csproj / Makefile… (không đoán). Chỗ AGENTS.md cũ ghi khác source thì báo, không tự
-  sửa phần cũ.
-  - Dự án chỉ dùng Claude Code: AGENTS.md chỉ cần mục "Dự án này" (R1/R2 đã có từ plugin, bảng vai thì bật `routing`).
-    Thêm `CLAUDE.md` với dòng `@AGENTS.md` nếu chưa có.
-  - Dự án dùng thêm công cụ khác (Codex, Cursor… đọc AGENTS.md): chép đủ `$SRC/AGENTS.md` + mục "Dự án này". Khi đó
-    plugin thấy mục "Tự chọn model" của dự án và không nạp bảng vai của nó nữa; R1/R2 vẫn nạp.
-- `.claude/token-rules.json`: hỏi người dùng chọn profile cho dự án (`small` = dự án nhỏ, tầng mạnh dùng model bậc Chuẩn · `default` ·
-  `critical` = mọi thay đổi qua reviewer, tầng vừa/mạnh dùng model bậc Sâu), rồi tạo file `{"profile": "<đã chọn>"}` (chưa có thì tạo,
-  đã có thì chỉ cập nhật key `profile`). Chờ duyệt như các file khác. Muốn đè riêng model/ngưỡng thì thêm `tiers`, `nudge`, `requireReview`; bật tính năng cho cả dự án thì thêm `routing`,
-  `showModel` (`nudge` trong file dự án: `true` là bật, dạng object chỉ đặt ngưỡng). Dự án còn `.claude/nura-setup-ide.json`
-  (tên cũ, chỉ được đọc khi chưa có file mới, không bật tắt khoá nào) → đề xuất chép
-  nội dung sang `token-rules.json` và đổi file cũ thành `.bak`.
-- Phần của công cụ khác theo SETUP-PROMPTS mục 1 bước 2.
-- Dự án đã có `.claude/agents/{code-finder,architect,implementer,reviewer}.md` hoặc hook trong
-  `.claude/settings*.json` từ bản cũ → đề xuất chuyển ra `.bak` (subagent dự án sẽ đè agent của plugin).
+- `AGENTS.md` at the project root: add/update the section **"This project"** — language/framework, build/test/lint commands
+  read from package.json / pyproject / *.csproj / Makefile… (do not guess). Where the old AGENTS.md disagrees with the
+  source, report it; do not fix the old part yourself.
+  - Claude Code only project: AGENTS.md needs only "This project" (R1/R2 come from the plugin, the role table from `routing`).
+    Add `CLAUDE.md` with the line `@AGENTS.md` if missing.
+  - Project that also uses other tools (Codex, Cursor… read AGENTS.md): copy all of `$SRC/AGENTS.md` plus "This project". The
+    plugin then sees the project's "Automatic model selection" section and no longer loads its role table; R1/R2 still load.
+- `.claude/token-rules.json`: ask the user which profile the project uses (`small` = small project, strong tier uses a
+  Standard-tier model · `default` · `critical` = every change goes through reviewer, mid/strong tiers use Deep-tier models),
+  then create `{"profile": "<chosen>"}` (create if missing; if present update only the `profile` key). Wait for approval as
+  for other files. To override models/thresholds add `tiers`, `nudge`, `requireReview`; to turn features on for the whole
+  project add `routing`, `showModel` (`nudge` in a project file: `true` turns it on, an object only sets thresholds). If the
+  project still has `.claude/nura-setup-ide.json` (old name, read only when the new file is missing, switches no key) →
+  suggest copying it to `token-rules.json` and renaming the old file to `.bak`.
+- Other tools' parts: SETUP-PROMPTS section 1 step 2.
+- If the project has `.claude/agents/{code-finder,architect,implementer,reviewer}.md` or hooks in
+  `.claude/settings*.json` from an old version → suggest moving them to `.bak` (project subagents override the plugin's).
 
-## B. Cấp user (`user`)
+## B. User level (`user`)
 
-Dọn bản cũ của Claude Code (chạy `/token-rules:doctor` trước để biết còn gì):
-- Người dùng từng cài `nura-setup-ide` (hỏi nếu không chắc): sau khi được duyệt, chạy
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/migrate.mjs" --from nura` — bật `routing`, `showModel`, `nudge` trong
-  `~/.token-rules/config.json`, không đè khoá đã đặt; nhắc đặt lại model ở `/plugin configure token-rules@token-rules`.
-- Plugin cũ còn cài: đưa lệnh `claude plugin uninstall <tên>@<marketplace>` cho người dùng.
-- `~/.claude/agents/{code-finder,architect,implementer,reviewer}.md` → chuyển vào backup.
-- Hook `subagent-model.mjs` / `main-model.mjs` / `model-context.mjs` trong `~/.claude/settings.json` → gỡ khỏi khối
-  `hooks` (giữ hook khác); thư mục `~/.claude/hooks/` chỉ chứa 3 script đó → chuyển vào backup.
-- `~/.claude/CLAUDE.md` có bản luật chung (mục "Phân tầng model", "Tự chọn model"…) → chuyển bản cũ vào backup và
-  chỉ giữ lại phần riêng của người dùng (nếu có) cùng một dòng: "Luật chia model do plugin token-rules nạp."
-  Muốn có bảng vai thay cho phần vừa bỏ thì bật `routing` (mặc định tắt).
-  Hỏi trước: người dùng có thể muốn giữ bản riêng để đè luật của plugin.
-- Không đổi `model` trong settings.json nếu người dùng không yêu cầu.
+Clean up old Claude Code versions (run `/token-rules:doctor` first to see what is left):
+- If the user once installed `nura-setup-ide` (ask if unsure): after approval run
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/migrate.mjs" --from nura` — it turns on `routing`, `showModel`, `nudge` and sets
+  `language` to `vi` in `~/.token-rules/config.json`, without overwriting keys already set; remind them to set models again in
+  `/plugin configure token-rules@token-rules`.
+- Old plugin still installed: give the user the command `claude plugin uninstall <name>@<marketplace>`.
+- `~/.claude/agents/{code-finder,architect,implementer,reviewer}.md` → move to backup.
+- Hooks `subagent-model.mjs` / `main-model.mjs` / `model-context.mjs` in `~/.claude/settings.json` → remove from the `hooks`
+  block (keep other hooks); if `~/.claude/hooks/` holds only those 3 scripts → move it to backup.
+- `~/.claude/CLAUDE.md` with a copy of the shared rules (sections "Model tiers", "Automatic model selection"; old Vietnamese
+  copies use "Phân tầng model", "Tự chọn model") → move the old copy to backup and keep only the user's own part (if any)
+  plus one line: "Model routing rules are loaded by the token-rules plugin." To get a role table in place of what was
+  removed, turn on `routing` (off by default).
+  Ask first: the user may want to keep their copy to override the plugin's rules.
+- Do not change `model` in settings.json unless the user asks.
 
-Công cụ khác: làm theo `$SRC/SETUP-PROMPTS.md` mục 3 cho các công cụ đã chọn (Codex, Cursor, Antigravity).
+Other tools: follow `$SRC/SETUP-PROMPTS.md` section 3 for the chosen tools (Codex, Cursor, Antigravity).
 
-## C. Kiểm tra (`check`)
+## C. Verify (`check`)
 
-1. Chạy `/token-rules:doctor` (hoặc `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --cwd "<cwd>"`). Doctor cho biết
-   khoá nào đang bật; chỉ kiểm tra hành vi của khoá đang bật, khoá đang tắt thì không có dòng đó là đúng.
-2. Session dùng để cài/cập nhật plugin chưa nạp hook mới: nhắc mở session mới, gửi 1 câu, chạy doctor lại.
-3. Ở session mới:
-   - Luôn: liệt kê được R1/R2 (khoá `rules`) và các subagent `token-rules:<vai>`; giao `token-rules:code-finder`
-     "tìm file cấu hình build của dự án", dòng cuối ghi model ID, đúng khi là model bậc Nhẹ.
-   - Bật `routing`: có khối "Giao việc" (dự án có luật chia việc riêng thì chỉ còn dòng gọi `token-rules:<vai>`), câu trả
-     lời chia việc mở đầu bằng `→ [... · model · effort]`.
-   - Bật `showModel`: `↳ token-rules:code-finder · …` và `↳ phiên chính · …` mỗi dòng đúng 1 lần.
-4. Không bật hộ khoá nào: người dùng muốn thì chỉ cách bật.
+1. Run `/token-rules:doctor` (or `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --cwd "<cwd>"`). Doctor shows which keys
+   are on; check only the behaviour of keys that are on. A missing line for an off key is correct.
+2. The session used to install/update the plugin has not loaded the new hooks: ask to open a new session, send one message,
+   run doctor again.
+3. In the new session:
+   - Always: it can list R1/R2 (key `rules`) and the subagents `token-rules:<role>`; delegate to `token-rules:code-finder`
+     "find the project's build config file"; the last line shows the model ID, correct when it is a Light-tier model.
+   - With `routing` on: there is a "Delegation" block (if the project has its own delegation rules, only the line calling
+     `token-rules:<role>`), and a reply that delegates starts with `→ [... · model · effort]`.
+   - With `showModel` on: `↳ token-rules:code-finder · …` and `↳ main session · …`, each exactly once.
+4. Do not turn on any key for the user: if they want it, tell them how.
 
-## Báo cáo
+## Report
 
-- File đã tạo / cập nhật / chuyển vào backup (đường dẫn).
-- Kết quả doctor sau khi làm.
-- Việc người dùng cần làm tay: mở session mới, dán User Rules (Cursor), cho phép sửa settings nếu bị chặn…
+- Files created / updated / moved to backup (paths).
+- Doctor result afterwards.
+- What the user must do by hand: open a new session, paste User Rules (Cursor), allow editing settings if blocked…

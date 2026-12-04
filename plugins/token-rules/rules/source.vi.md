@@ -1,6 +1,6 @@
 # Nguồn luật của plugin token-rules
 
-File luật sửa tay duy nhất. Sửa xong chạy `node plugins/token-rules/scripts/build.mjs` để sinh lại SKILL.md,
+Bản tiếng Việt của `source.en.md` (bản gốc; khối nào thiếu ở đây thì lấy từ bản gốc). Sửa xong chạy `node plugins/token-rules/scripts/build.mjs` để sinh lại SKILL.md,
 `references/`, mẫu AGENTS.md và rule Antigravity; test so từng byte. Chữ ngoài các khối không được dùng.
 
 - Khối mở bằng `<!-- @tên -->`, đóng bằng `<!-- @end -->`.
@@ -50,7 +50,7 @@ Session chạm ngân sách hoặc context ~{{CTX_WARN}}
 <!-- @session.rules -->
 # Quy tắc tiết kiệm token (plugin token-rules)
 
-Luật cấp user cho mọi dự án. Dự án có rule riêng thì luật dự án thắng khi khác nhau.
+Luật riêng của dự án thắng luật này.
 
 {{>r1}}
 
@@ -60,10 +60,7 @@ Luật cấp user cho mọi dự án. Dự án có rule riêng thì luật dự 
 <!-- @session.routing -->
 ## Giao việc (token-rules)
 Đầu câu trả lời ghi `→ [vai · model · effort]: lý do`.
-- code-finder: tìm code, đọc log, chạy test
-- architect: plan, debug chưa rõ, task > 3 file
-- implementer: code + test theo brief, tài liệu
-- reviewer: review trước merge, audit
+Vai: code-finder, architect (cả task > 3 file), implementer (cả tài liệu), reviewer.
 {{>session.agents}} Việc 1–2 dòng: tự làm.
 Brief: mục tiêu · phạm vi file (file:line) · ràng buộc · điều kiện xong; subagent không thấy lịch sử.
 <!-- @end -->
@@ -143,7 +140,7 @@ Task lớn: code-finder → architect → **chờ người dùng duyệt** → i
 <!-- @skill -->
 ---
 name: "model-selection-rule"
-description: "Chọn model theo loại công việc (plan, code, review, debug, routing, agent) và quyết định compact, clear, tạo hay xoá session. Dùng được trong Claude Code, Codex, Cursor và Antigravity."
+description: "Chọn model theo loại công việc, và quyết định khi nào compact, clear, tạo hay xoá session."
 ---
 
 <!-- Sinh từ rules/source.md, đừng sửa tay. -->

@@ -1,11 +1,13 @@
-// Model bịa cho mọi công cụ, chạy qua hook thật trong tiến trình con; quét repo; đối chiếu SKILL.md với models.json.
+import './lang-vi.mjs'; // must come first: the language is cached on first use
+import { withLang } from '../lib/i18n.mjs';
+// Invented models for every tool, run through the real hooks in child processes; repo scan; SKILL.md checked against models.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { loadModels, MODELS, TOOLS, familyOf, r2Pattern, isUnknown } from '../lib/models.mjs';
+import { loadModels, MODELS, TOOLS, familyOf, r2Pattern, isUnknown, tierName } from '../lib/models.mjs';
 import { audit, report as auditReport } from '../lib/audit.mjs';
 import { report as usageReport } from '../lib/usage.mjs';
 import { build } from '../scripts/build.mjs';
@@ -15,10 +17,10 @@ const repo = path.join(root, '..', '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'md-'));
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
 
-// HOME tạm: phần tự khai thật trên máy không lọt vào test.
+// Temporary HOME: the machine's real declarations never leak into the tests.
 function env(extra = {}) {
   const home = tmp();
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('TOKEN_RULES_') && k !== 'PLUGIN_ROOT'));
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => (!k.startsWith('TOKEN_RULES_') || k === 'TOKEN_RULES_LANG') && k !== 'PLUGIN_ROOT'));
   return { ...clean, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: home, CODEX_HOME: home, GEMINI_HOME: home, TOKEN_GUARD_STATE_DIR: tmp(), ...extra };
 }
 const run = (file, args, input, e) => {
@@ -27,7 +29,7 @@ const run = (file, args, input, e) => {
 };
 const declare = (o) => ({ TOKEN_RULES_MODELS: JSON.stringify(o) });
 
-// 20 lượt, context nhỏ hoặc lớn; trả về câu nhắc (chuỗi rỗng nếu hook im).
+// 20 calls, small or large context; returns the reminder (empty string when the hook is silent).
 const guards = {
   claude(model, ctx, e) {
     const tp = path.join(tmp(), 's.jsonl');
@@ -141,17 +143,19 @@ test('the R2 pattern and familyOf agree on every family and tool', () => {
   assert.equal(isUnknown('claude', 'claude-opus-5-5'), false);
 });
 
-// Tên model chỉ được nằm ở: models.json, test, frontmatter "model:" của agent, "options" của userConfig,
-// cấu hình riêng của từng công cụ trong bộ mẫu, và file sinh có header (scripts/build.mjs).
+// Model names may only appear in: models.json, tests, the agent "model:" frontmatter, the userConfig "options",
+// each tool's own configuration in the templates, and generated files with a header (scripts/build.mjs).
 test('no model family name outside the places that must carry it', () => {
   const names = [...new Set([...Object.keys(MODELS.names), ...TOOLS.flatMap((t) => Object.keys(MODELS[t].families))])];
   const re = new RegExp(`(?<![\\p{L}])(${names.join('|')})(?![\\p{L}])`, 'iu');
-  const generated = Object.entries(build()).filter(([, text]) => /<!--[^\n]*[Ss]inh từ/.test(text)).map(([rel]) => `plugins/token-rules/${rel}`);
+  const generated = Object.entries(build()).filter(([, text]) => /<!--[^\n]*([Ss]inh từ|[Gg]enerated from)/.test(text)).map(([rel]) => `plugins/token-rules/${rel}`);
   assert.equal(generated.length, Object.keys(build()).length, 'file sinh nào cũng có header');
   const allowedFile = new RegExp([
     '^plugins/token-rules/models\\.json$', '(^|/)tests/',
     '^plugins/token-rules/skills/setup-ide/template/\\.(agents|codex|cursor|gemini|github|windsurf)/',
     '\\.png$',
+    // Internal working notes (briefs, market analysis): dated, not shipped with the plugin.
+    '^docs/(briefs/|market-analysis\\.md$)',
   ].join('|'));
   const allowedLine = [
     [/^plugins\/token-rules\/agents\/[\w-]+\.md$/, /^model: [a-z]+\r?$/],
@@ -169,7 +173,7 @@ test('no model family name outside the places that must carry it', () => {
 
 test('routing.json chỉ ghi bậc có trong models.json, không ghi tên model', () => {
   const routing = JSON.parse(fs.readFileSync(path.join(root, 'config', 'routing.json'), 'utf8'));
-  const tiers = Object.keys(MODELS.tierNames);
+  const tiers = MODELS.tiers;
   const used = [
     ...Object.values(routing.profiles).flatMap((p) => Object.entries(p.tiers ?? {}).flat()),
     ...Object.values(routing.taskRouting).flatMap((a) => [a.default.tier, a.minTier ?? a.default.tier, ...a.rules.map((r) => r.tier)]),
@@ -179,9 +183,9 @@ test('routing.json chỉ ghi bậc có trong models.json, không ghi tên model'
   for (const k of Object.keys(routing.taskKeywords)) assert.ok([...tiers, 'exclude'].includes(k), k);
 });
 
-// Hai bảng nằm ở references/models.md của skill, sinh từ models.json.
+// Two tables live in the skill's references/models.md, generated from models.json.
 const skill = fs.readFileSync(path.join(repo, 'plugins/token-rules/skills/model-selection-rule/references/models.md'), 'utf8').replace(/\r/g, '');
-// Các dòng dữ liệu của bảng đầu tiên sau một tiêu đề.
+// The data rows of the first table after a heading.
 function table(heading) {
   const lines = skill.slice(skill.indexOf(heading)).split('\n');
   const start = lines.findIndex((l) => l.startsWith('|'));
@@ -193,29 +197,29 @@ const keyOf = (name) => Object.keys(MODELS.names).find((k) => MODELS.names[k] ==
 
 test('the skill tier table matches models.json', () => {
   const columns = ['claude', 'codex', 'cursor', 'antigravity'];
-  const tiers = Object.entries(MODELS.tierNames);
-  const rows = table('## Model của từng bậc theo công cụ');
+  const tiers = MODELS.tiers.map((tier) => [tier, withLang('en', () => tierName(tier))]);
+  const rows = table('## Model of each tier by tool');
   assert.deepEqual(rows.map((r) => r[0]), tiers.map(([, n]) => n));
   columns.forEach((tool, i) => {
     const seen = {};
     rows.forEach((row, t) => {
-      for (const part of row[i + 1].replace(/ với .*/, '').split(' hoặc ')) {
+      for (const part of row[i + 1].replace(/ with .*/, '').split(' or ')) {
         const name = part.replace(/^(GPT|Gemini|Claude) /, '');
         assert.ok(keyOf(name), `${tool}: "${name}" chưa có trong models.json`);
-        // Một họ lặp ở bậc cao hơn (khác mức suy luận) thì tính bậc thấp nhất.
+        // A family repeated at a higher tier (different reasoning level) counts at the lowest tier.
         seen[keyOf(name)] ??= tiers[t][0];
       }
     });
     const data = { ...MODELS[tool].families };
-    if (tool === 'antigravity') delete data.fable; // hook vẫn nhận, bảng trong skill không liệt kê
+    if (tool === 'antigravity') delete data.fable; // the hook still recognises it, the skill table does not list it
     assert.deepEqual(data, seen, tool);
   });
-  const [d, m, y] = /Kiểm tra ngày (\d+)\/(\d+)\/(\d+)/.exec(skill).slice(1);
+  const [y, m, d] = /Checked (\d+)-(\d+)-(\d+)/.exec(skill).slice(1);
   assert.equal(MODELS.tiersChecked, `${y}-${m}-${d}`);
 });
 
 test('the skill price table matches models.json', () => {
-  const rows = table('### Giá model Claude');
+  const rows = table('### Claude model prices');
   assert.equal(rows.length, 5);
   const long = [];
   for (const [label, ...cells] of rows) {

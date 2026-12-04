@@ -1,3 +1,4 @@
+import './lang-vi.mjs'; // must come first: the language is cached on first use
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-// Dữ liệu trong file này đều là giả. Tên model lấy hình dạng của tên thật để tra giá.
-for (const v of Object.keys(process.env)) if (v.startsWith('TOKEN_RULES_')) delete process.env[v];
+// All data in this file is fake. Model names take the shape of real names so prices can be looked up.
+for (const v of Object.keys(process.env)) if ((v.startsWith('TOKEN_RULES_') && v !== 'TOKEN_RULES_LANG')) delete process.env[v];
 const { antigravityCost, readConversation, sqlite } = await import('../lib/antigravity.mjs');
 const { antigravityUsage } = await import('../lib/antigravity-usage.mjs');
 const { ANTIGRAVITY_FORMS, antigravityLine, classifyAntigravity } = await import('../lib/readers.mjs');
@@ -18,7 +19,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ag-'));
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
 const needsSqlite = { skip: sqlite() ? false : 'cần node:sqlite' };
 
-// ---- Mã hoá protobuf tối thiểu: { số trường: số | chuỗi | object | mảng | Buffer } ----
+// ---- Minimal protobuf encoding: { field number: number | string | object | array | Buffer } ----
 function varint(n) {
   const out = [];
   do { out.push((n % 128) | (n >= 128 ? 128 : 0)); n = Math.floor(n / 128); } while (n);
@@ -37,7 +38,7 @@ const gen = (u, { step, display = 'Gemini 4 Hydrogen (High)', internal = 'intern
   pb({ 1: { 4: u, 17: retries.map((r) => ({ 2: r })), 19: internal, 21: display }, 2: step === undefined ? undefined : varint(step) });
 const meta = (extra = {}, when = Date.parse('2026-12-01')) => pb({ 1: { 1: when / 1000 }, ...extra });
 
-// Database giả: gens = [Buffer], steps = [{ idx, type, metadata, payload }]
+// Fake database: gens = [Buffer], steps = [{ idx, type, metadata, payload }]
 function database(file, gens, steps = []) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new (sqlite().DatabaseSync)(file);
@@ -51,7 +52,7 @@ function database(file, gens, steps = []) {
   return file;
 }
 
-// Một app giả: trả về đường dẫn db và transcript của hội thoại `id`.
+// A fake app: returns the db path and transcript of conversation `id`.
 function session(home, id, { app = 'antigravity-cli', gens, steps, lines }) {
   const dir = path.join(home, app);
   const logs = path.join(dir, 'brain', id, '.system_generated', 'logs');
@@ -70,7 +71,7 @@ const guard = (id, transcriptPath, env = {}, modelName) => {
   return JSON.parse(out).injectSteps?.[0].systemMessage.systemMessage ?? '';
 };
 
-// ---- Phân loại dạng dòng ----
+// ---- Line form classification ----
 const line = (form, extra = {}) => { const [source, type] = form.split('/'); return { step_index: 1, source, type, status: 'DONE', content: 'x', ...extra }; };
 
 for (const [form, { usage: carries, reason }] of Object.entries(ANTIGRAVITY_FORMS)) {
@@ -106,7 +107,7 @@ test('a rewritten step is a second call; a checkpoint does not move the context'
   assert.deepEqual([f.keys.length, st.ctx], [3, 30]);
 });
 
-// ---- Giá ----
+// ---- Prices ----
 test('cost: by public display name, other vendors from their own price list, nothing without grounds', () => {
   const call = (name, extra) => ({ name, input: 1e6, output: 1e6, cacheRead: 0, cacheWrite: 0, at: Date.parse('2026-12-01'), ...extra });
   assert.equal(antigravityCost(call('Gemini 4 Hydrogen (High)')), 1.5 + 7.5);
@@ -142,7 +143,7 @@ test('database: planner calls, retries, checkpoint and browser calls, each count
   assert.deepEqual(r.calls.map((c) => [c.key, c.input, c.main]), [['a', 10, true], ['failed', 8, false], ['summary', 20, false], ['browser', 30, false]]);
   assert.deepEqual(r.names, { 7: 'Gemini 4 Hydrogen (High)' });
   assert.deepEqual([r.calls[0].at, r.gen, r.step], [Date.parse('2026-12-01'), 0, 3]);
-  // Đọc tiếp lùi lại vài dòng: chỉ gặp lại lượt cũ (người gọi bỏ qua theo key), con trỏ không đổi.
+  // Reading on after stepping back a few lines: only old calls are seen again (the caller skips them by key), the cursor does not change.
   const again = readConversation(file, r);
   assert.ok(again.calls.every((c) => r.calls.some((x) => x.key === c.key)));
   assert.deepEqual([again.gen, again.step, again.mark], [r.gen, r.step, r.mark]);
@@ -244,7 +245,7 @@ test('usage: the same line written twice is not a rewritten step', needsSqlite, 
   assert.deepEqual([c.rewritten, c.unexplained], [0, 1]);
 });
 
-// ---- Đo và đối chiếu ----
+// ---- Measuring and cross-checking ----
 test('usage: reconciles every transcript line with the database and counts every conversation', needsSqlite, () => {
   const home = tmp();
   const planner = (step_index, input_tokens) => line('MODEL/PLANNER_RESPONSE', { step_index, input_tokens, output_tokens: 1 });
@@ -254,14 +255,14 @@ test('usage: reconciles every transcript line with the database and counts every
   });
   const ide = [gen(usage('i', 100, 2), { step: 1 })];
   session(home, 'from-ide', { app: 'antigravity-ide', lines: [line('MODEL/PLANNER_RESPONSE')], gens: ide });
-  session(home, 'from-ide', { app: 'antigravity', gens: ide }); // bản chép của app
+  session(home, 'from-ide', { app: 'antigravity', gens: ide }); // the app's copy
   const old = path.join(home, 'antigravity', 'conversations');
   fs.writeFileSync(path.join(old, 'legacy.pb'), 'encrypted');
 
   const r = antigravityUsage({ root: home });
   const c = r.check;
   assert.deepEqual([c.conversations, c.withDatabase, c.compared, c.databaseOnly, c.legacyNoTokens], [3, 2, 1, 1, 1]);
-  // 999 không có trong database và step không bị ghi lại: chưa giải thích. 20 và 40 thuộc step được ghi lại.
+  // 999 is not in the database and its step was not rewritten: unexplained. 20 and 40 belong to a rewritten step.
   assert.deepEqual([c.lines, c.matched, c.rewritten, c.unexplained, c.callsOnlyInDatabase], [5, 2, 2, 1, 1]);
   assert.deepEqual([c.mismatchedConversations, c.unknownForms, c.drift.input], [1, 0, '0.000%']);
   assert.equal(r.models['gemini-4-hydrogen'].calls, 4);

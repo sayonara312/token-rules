@@ -17,39 +17,39 @@
     }
   },
   "taskKeywords": {
-    "deep": ["plan", "kế hoạch", "kiến trúc", "architecture", "thiết kế", "design", "review", "audit", "bảo mật", "chia task", "debug khó", "refactor lớn", "phân tích BA", "root cause"],
-    "light": ["tìm file", "tìm hàm", "tìm code", "tìm chỗ", "ở đâu", "nằm đâu", "where is", "find file", "đọc log", "xem log", "chạy test", "run test", "liệt kê file", "phân loại", "gắn tag", "trích xuất"],
-    "standard": ["sửa bug", "fix", "viết code", "implement", "thêm tính năng", "viết test", "viết tài liệu", "tóm tắt", "code"],
-    "exclude": ["trên mạng", "web", "internet", "docs", "tài liệu chính thức", "nghiên cứu", "tìm hiểu", "so sánh công cụ", "research", "google"]
+    "deep": ["plan", "architecture", "design", "review", "audit", "security", "task breakdown", "hard debug", "major refactor", "business analysis", "root cause"],
+    "light": ["find file", "find function", "find code", "find where", "where is", "where are", "read log", "check log", "run test", "list files", "classify these", "add tags", "extract fields"],
+    "standard": ["fix bug", "fix", "write code", "implement", "add feature", "write test", "write docs", "summarize", "code"],
+    "exclude": ["on the web", "web", "internet", "docs", "official docs", "research", "investigate", "compare tools", "google"]
   },
   "taskRouting": {
     "code-finder": {
       "default": { "tier": "light", "effort": "low" },
       "rules": [
-        { "when": ["log dài", "nhiều file", "đối chiếu", "so sánh nhiều chỗ"], "tier": "standard", "effort": "medium" }
+        { "id": "bulk", "when": ["long log", "many files", "cross-check", "compare several places"], "tier": "standard", "effort": "medium" }
       ]
     },
     "implementer": {
       "default": { "tier": "standard", "effort": "medium" },
       "rules": [
-        { "when": ["đổi tên", "rename", "format", "typo", "sửa chính tả", "thêm comment", "sửa 1 dòng", "sửa vài dòng", "bump version", "cập nhật README"], "tier": "light", "effort": "low" },
-        { "when": ["bug chưa rõ nguyên nhân", "race condition", "concurrency", "đồng bộ", "bảo mật", "security", "migration", "nhiều file", "hiệu năng", "performance", "thuật toán"], "tier": "standard", "effort": "high" },
-        { "when": ["refactor lớn"], "tier": "deep", "effort": "high" }
+        { "id": "trivial", "when": ["rename", "format", "typo", "fix spelling", "add comment", "one-line fix", "few-line fix", "bump version", "update README"], "tier": "light", "effort": "low" },
+        { "id": "risky", "when": ["bug with unknown cause", "race condition", "concurrency", "synchronization", "security", "migration", "many files", "performance", "algorithm"], "tier": "standard", "effort": "high" },
+        { "id": "large", "when": ["major refactor"], "tier": "deep", "effort": "high" }
       ]
     },
     "architect": {
       "default": { "tier": "deep", "effort": "high" },
       "rules": [
-        { "when": ["kiến trúc lớn", "audit", "bảo mật", "security", "đã sửa 2 lần", "debug khó", "thiết kế hệ thống"], "tier": "deep", "effort": "xhigh" },
-        { "when": ["phân tích BA", "root cause", "tìm root cause"], "tier": "deep", "effort": "high" }
+        { "id": "heavy", "when": ["large architecture", "audit", "security", "fixed twice", "hard debug", "system design"], "tier": "deep", "effort": "xhigh" },
+        { "id": "analysis", "when": ["business analysis", "root cause", "find root cause"], "tier": "deep", "effort": "high" }
       ]
     },
     "reviewer": {
       "default": { "tier": "deep", "effort": "high" },
       "minTier": "standard",
       "rules": [
-        { "when": ["diff nhỏ", "sửa nhỏ", "review nhanh", "docs", "tài liệu"], "tier": "standard", "effort": "medium" },
-        { "when": ["bảo mật", "security", "audit", "trước release", "thanh toán", "payment", "kiến trúc", "architecture"], "tier": "deep", "effort": "xhigh" }
+        { "id": "small", "when": ["small diff", "small fix", "quick review", "docs", "documentation"], "tier": "standard", "effort": "medium" },
+        { "id": "critical", "when": ["security", "audit", "before release", "payment", "architecture"], "tier": "deep", "effort": "xhigh" }
       ]
     }
   },

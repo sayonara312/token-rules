@@ -1,11 +1,11 @@
-// Antigravity: đọc database hội thoại (`<app>/conversations/<id>.db`) và tính tiền.
-// Database ghi usage của từng lượt gọi ở cả app, CLI và IDE, tách khỏi transcript, kèm tên hiển thị công khai của model.
-// Định dạng không được cam kết ổn định: không đọc được thì trả null, không đoán.
+// Antigravity: reads the conversation database (`<app>/conversations/<id>.db`) and prices it.
+// The database records each call's usage for the app, CLI and IDE alike, separately from the transcript, with the model's public display name.
+// The format is not guaranteed stable: when it cannot be read this returns null, no guessing.
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { MODELS, priceOf } from './models.mjs';
 
-// Giải mã protobuf vừa đủ dùng: [số trường, kiểu, giá trị]. Không phải protobuf thì trả [].
+// Decodes just enough protobuf: [field number, wire type, value]. Returns [] when it is not protobuf.
 function decode(buf) {
   const out = [];
   let i = 0;
@@ -36,10 +36,10 @@ function decode(buf) {
 }
 const get = (msg, n) => msg.find((f) => f[0] === n)?.[2];
 const all = (msg, n) => msg.filter((f) => f[0] === n).map((f) => f[2]);
-// Đi theo đường dẫn số trường tới message con.
+// Follows a path of field numbers down to a sub-message.
 const at = (msg, ...path) => path.reduce((m, n) => { const v = get(m, n); return typeof v === 'object' ? decode(v) : []; }, msg);
 const text = (msg, n) => { const v = get(msg, n); return typeof v === 'object' ? Buffer.from(v).toString('utf8') : undefined; };
-// Danh sách số kiểu packed.
+// A packed list of numbers.
 function packed(v) {
   const out = [];
   if (typeof v !== 'object') return out;
@@ -51,22 +51,22 @@ function packed(v) {
   return out;
 }
 
-// Message usage của một lượt gọi. input không gồm phần đọc cache; output đã gồm phần suy luận.
+// The usage message of one call. input excludes cache reads; output already includes reasoning.
 function usageOf(u) {
   const input = get(u, 2) || 0, output = get(u, 3) || 0, cacheWrite = get(u, 4) || 0, cacheRead = get(u, 5) || 0;
   if (!input && !output && !cacheRead) return null;
   return { model: get(u, 1), input, output, cacheWrite, cacheRead, id: text(u, 11) || null };
 }
 
-const CHECKPOINT = 23, BROWSER = 85; // step_type có lượt gọi không nằm trong gen_metadata
+const CHECKPOINT = 23, BROWSER = 85; // step_type values whose calls are not in gen_metadata
 
 export const sqlite = () => process.getBuiltinModule?.('node:sqlite') ?? null;
 
 /**
- * Mọi lượt gọi trong một database hội thoại, mỗi lượt một lần (gộp theo response id).
- * @param from  chỉ đọc phần mới: { gen, step, mark } trả về từ lần đọc trước. Quay lui làm idx bị dùng lại: dòng ở
- *   con trỏ không còn như cũ thì đọc lại từ đầu (người gọi bỏ qua lượt đã thấy theo `key`).
- * @returns null nếu không đọc được. `main` đánh dấu lượt của vòng agent chính (context lấy từ lượt đó).
+ * Every call in one conversation database, each once (merged by response id).
+ * @param from  read only what is new: { gen, step, mark } returned by the previous read. Rewinding reuses idx values:
+ *   when the row at the cursor is no longer the same, everything is re-read (the caller skips calls already seen by `key`).
+ * @returns null when unreadable. `main` marks calls of the main agent loop (context comes from those).
  */
 export function readConversation(file, from = {}) {
   const lib = sqlite();
@@ -77,13 +77,13 @@ export function readConversation(file, from = {}) {
     const rowAt = db.prepare('select data from gen_metadata where idx = ?');
     const markOf = (idx) => { const row = rowAt.get(idx); return row ? createHash('sha1').update(row.data).digest('hex') : null; };
     const rewound = (from.gen ?? -1) >= 0 && markOf(from.gen) !== from.mark;
-    // Lùi vài idx: dòng cuối có thể còn đang được ghi dở lúc đọc lần trước.
+    // Step back a few idx: the last row may still have been mid-write at the previous read.
     const after = (idx, back) => (rewound || idx === undefined ? -1 : idx - back);
     const gens = db.prepare('select idx, data from gen_metadata where idx > ? order by idx').all(after(from.gen, 3));
     const steps = db.prepare(`select idx, step_type, metadata, case when step_type = ${BROWSER} then step_payload end as payload
       from steps where idx > ? order by idx`).all(after(from.step, 10));
     const calls = new Map();
-    const names = {}; // mã model của Antigravity → tên hiển thị
+    const names = {}; // Antigravity model code → display name
     const add = (u, extra) => {
       if (!u) return;
       const key = u.id ?? `${u.model}|${u.input}|${u.cacheRead}|${u.output}`;
@@ -93,7 +93,7 @@ export function readConversation(file, from = {}) {
     const timeOf = (metadata) => { const seconds = get(at(decode(metadata), 1), 1); return seconds ? seconds * 1000 : undefined; };
     for (const s of steps) times.set(s.idx, timeOf(s.metadata));
     const stepAt = db.prepare('select metadata from steps where idx = ?');
-    // Step của lượt gọi có thể nằm trước đoạn đang đọc.
+    // The call's step may lie before the part being read.
     const timeAt = (idx) => (times.has(idx) ? times.get(idx) : timeOf(stepAt.get(idx)?.metadata));
     for (const g of gens) {
       const top = decode(g.data);
@@ -104,7 +104,7 @@ export function readConversation(file, from = {}) {
       const when = packed(get(top, 2)).map(timeAt).find(Boolean);
       const extra = { display: display || null, name: display || text(call, 19) || null, at: when };
       add(usage, { ...extra, main: true });
-      // Lần gọi hỏng rồi thử lại có response id riêng: vẫn tốn token.
+      // A failed call that was retried has its own response id: it still cost tokens.
       for (const retry of all(call, 17)) add(usageOf(at(decode(retry), 2)), { ...extra, main: false });
     }
     for (const s of steps) {
@@ -117,13 +117,13 @@ export function readConversation(file, from = {}) {
     const last = (table) => db.prepare(`select max(idx) as idx from ${table}`).get().idx ?? -1;
     const gen = last('gen_metadata');
     return { calls: [...calls.values()], names, gen, step: last('steps'), mark: markOf(gen) };
-  } catch { return null; } finally { try { db?.close(); } catch { /* đã đóng */ } }
+  } catch { return null; } finally { try { db?.close(); } catch { /* already closed */ } }
 }
 
-// "Họ 4.6 (High)" và "ho-4-6" là một: bỏ phần trong ngoặc (mức suy luận), mọi dấu thành gạch nối.
+// "Family 4.6 (High)" and "family-4-6" are the same: the part in parentheses (reasoning level) is dropped, every separator becomes a hyphen.
 const slug = (s) => s.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// Tên công khai có giá khớp đúng (sau chuẩn hoá). Giá của hãng khác lấy từ mục của hãng đó, không chép lại.
+// A public name with an exactly matching price (after normalisation). Another vendor's price is taken from that vendor's entry, not copied.
 export function priced(name) {
   if (!name) return null;
   const want = slug(name);
@@ -134,10 +134,10 @@ export function priced(name) {
   return null;
 }
 
-// Tên dùng để tính tiền và gom bảng: tên hiển thị của lượt, không có thì tên đã thấy cho cùng mã model, rồi tên nội bộ.
+// The name used for pricing and for grouping the table: the call's display name, else the name seen for the same model code, then the internal name.
 export const nameOfCall = (call, names) => call.display ?? names[call.model] ?? call.name;
 
-// null khi không đủ căn cứ: không có giá, có ghi cache (không có cột giá), hoặc giá đổi theo ngày mà lượt không ghi giờ.
+// null when there is not enough to go on: no price, cache writes (no price column), or a price that changes by date while the call has no timestamp.
 export function antigravityCost(call) {
   const hit = priced(call.name);
   if (!hit || call.cacheWrite) return null;

@@ -6,25 +6,81 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { userLayer, projectLayer } from './config.mjs';
+import { userLayer, projectLayer, LANGUAGES } from './config.mjs';
+import { lang, t as tr } from './i18n.mjs';
 import { MODELS, familyOf, defaultFamily } from './models.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-// Bậc theo models.json, thấp → cao. routing.json chỉ ghi bậc, tên model tra lúc chạy.
-const TIERS = Object.keys(MODELS.tierNames);
-// Tên cũ của ba bậc đầu, còn trong userConfig (model_*) và "tiers" của file cấu hình đã viết.
+// Tiers from models.json, low → high. routing.json only names tiers; model names are looked up at run time.
+const TIERS = MODELS.tiers;
+// Old names of the first three tiers, still found in userConfig (model_*) and in the "tiers" of existing config files.
 const OLD_TIER = { light: 'cheap', standard: 'mid', deep: 'strong' };
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']; // ascending
 const EFFORT_AGENTS = ['code-finder', 'implementer', 'architect', 'reviewer'];
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
+// config/routing.json holds the English keyword lists; locales/routing.<lang>.json holds the other languages':
+// { taskKeywords: { <tier|exclude>: [...] }, rules: { "<agent>.<rule id>": [...] } }.
+// Keywords follow the language of the PROMPT, not the UI language, so all languages are merged (deduplicated);
+// the current language's list goes first so its keywords win when reporting a match.
+const union = (lists) => [...new Set(lists.flat())];
+
+function withKeywords(routing, extras) {
+  const out = structuredClone(routing);
+  for (const tier of Object.keys(out.taskKeywords)) {
+    out.taskKeywords[tier] = union([out.taskKeywords[tier], ...extras.map((x) => x.taskKeywords?.[tier] ?? [])]);
+  }
+  for (const [agent, spec] of Object.entries(out.taskRouting)) {
+    for (const rule of spec.rules ?? []) rule.when = union([rule.when ?? [], ...extras.map((x) => x.rules?.[`${agent}.${rule.id}`] ?? [])]);
+  }
+  return out;
+}
+
+// Overlay files of the other languages; an unreadable one is skipped, never fatal.
+function overlays() {
+  return LANGUAGES.filter((code) => code !== 'en').map((code) => {
+    try { return { code, data: readJson(join(ROOT, 'locales', `routing.${code}.json`)) }; } catch { return null; }
+  }).filter(Boolean);
+}
+
+// One language's own lists, unmerged (for generated docs, which must not mix languages).
+export function loadRoutingFor(code) {
+  const base = readJson(join(ROOT, 'config', 'routing.json'));
+  const extra = overlays().find((x) => x.code === code)?.data;
+  if (!extra) return base;
+  const out = structuredClone(base);
+  Object.assign(out.taskKeywords, extra.taskKeywords);
+  for (const [agent, spec] of Object.entries(out.taskRouting)) {
+    for (const rule of spec.rules ?? []) rule.when = extra.rules?.[`${agent}.${rule.id}`] ?? rule.when;
+  }
+  return out;
+}
+
 let routingCache = null;
 export function loadRouting() {
-  if (!routingCache) routingCache = readJson(join(ROOT, 'config', 'routing.json'));
+  if (!routingCache) {
+    const base = readJson(join(ROOT, 'config', 'routing.json'));
+    const all = overlays();
+    const first = all.filter((x) => x.code === lang());
+    // Current non-English language first (its originals keep their order), then English, then the rest.
+    routingCache = all.length ? withKeywordsOrdered(base, first, all.filter((x) => x.code !== lang())) : base;
+  }
   return routingCache;
 }
 
-// Tên bậc → họ model đứng đầu bậc đó trong models.json; giá trị khác là model người dùng chọn, giữ nguyên.
+function withKeywordsOrdered(base, first, rest) {
+  if (!first.length) return withKeywords(base, rest.map((x) => x.data));
+  // Put the current language's lists ahead of the English ones.
+  const out = withKeywords(base, [...first, ...rest].map((x) => x.data));
+  const lead = first[0].data;
+  for (const tier of Object.keys(out.taskKeywords)) out.taskKeywords[tier] = union([lead.taskKeywords?.[tier] ?? [], out.taskKeywords[tier]]);
+  for (const [agent, spec] of Object.entries(out.taskRouting)) {
+    for (const rule of spec.rules ?? []) rule.when = union([lead.rules?.[`${agent}.${rule.id}`] ?? [], rule.when]);
+  }
+  return out;
+}
+
+// Tier name → the first model family of that tier in models.json; any other value is a model the user chose, kept as is.
 export const modelFor = (value) => (TIERS.includes(value) ? defaultFamily('claude', value)?.key ?? value : value);
 const models = (tiers) => Object.fromEntries(Object.entries(tiers).map(([slot, value]) => [slot, modelFor(value)]));
 
@@ -53,7 +109,7 @@ function applyEfforts(into, from) {
 export function loadConfig(cwd, env = process.env) {
   const routing = loadRouting();
   const cfg = preset(routing, 'default');
-  const sources = Object.fromEntries(['profile', ...TIERS, 'effort'].map((key) => [key, 'mặc định']));
+  const sources = Object.fromEntries(['profile', ...TIERS, 'effort'].map((key) => [key, tr('routing.sourceDefault')]));
   const effortDefaults = {};
   for (const a of EFFORT_AGENTS) effortDefaults[a] = routing.taskRouting?.[a]?.default?.effort;
   applyEfforts(effortDefaults, cfg.effortDefaults);
@@ -73,12 +129,12 @@ export function loadConfig(cwd, env = process.env) {
         for (const t of TIERS) sources[t] = source;
         if (applyEfforts(effortDefaults, p.effortDefaults)) sources.effort = source;
       } else {
-        warning = `profile "${data.profile}" không có trong routing.json (small|default|critical) → bỏ qua`;
+        warning = tr('routing.badProfile', { profile: data.profile });
       }
     }
     if (data.tiers && typeof data.tiers === 'object') {
       for (const t of TIERS) {
-        // Khoá theo tên bậc thắng khoá tên cũ.
+        // A key named after the tier wins over the old-name key.
         const v = [data.tiers[t], data.tiers[OLD_TIER[t]]].find((x) => typeof x === 'string' && x.trim());
         if (v) { cfg.tiers[t] = modelFor(v.trim()); sources[t] = source; }
       }
@@ -93,16 +149,16 @@ export function loadConfig(cwd, env = process.env) {
   };
 
   const user = userLayer(env);
-  if (user) apply(user.data, 'máy');
+  if (user) apply(user.data, tr('routing.sourceMachine'));
 
   // userConfig of this machine (plugin option env vars); "auto" = not set
-  for (const [t, old] of Object.entries(OLD_TIER)) {
+  for (const [tier, old] of Object.entries(OLD_TIER)) {
     const v = (env[`CLAUDE_PLUGIN_OPTION_MODEL_${old.toUpperCase()}`] || '').trim();
-    if (v && v !== 'auto') { cfg.tiers[t] = modelFor(v); sources[t] = 'máy'; }
+    if (v && v !== 'auto') { cfg.tiers[tier] = modelFor(v); sources[tier] = tr('routing.sourceMachine'); }
   }
 
   const project = projectLayer(cwd);
-  if (project) apply(project.data, 'dự án');
+  if (project) apply(project.data, tr('routing.sourceProject'));
 
   const out = { profile, tiers: cfg.tiers, nudge: cfg.nudge, requireReview: cfg.requireReview, effortDefaults, sources };
   const error = project?.error || user?.error;
@@ -115,7 +171,7 @@ const familyIn = (id) => familyOf('claude', String(id || '').toLowerCase());
 
 export const modelFamily = (id) => familyIn(id)?.key ?? id;
 export const tierOfModel = (id) => familyIn(id)?.tier ?? null;
-// Model phiên chính đủ đắt để nhắc giao việc.
+// The main-session model is expensive enough to warrant a delegation reminder.
 export const isExpensive = (model, routing = loadRouting()) => routing.expensiveMainTiers.includes(tierOfModel(model));
 
 export function detectApp(env = process.env) {
@@ -146,7 +202,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // `t` must already be NFC + lower-case. Whole word, so "log" does not hit "logic".
 function matchWord(t, kw) {
-  // Trong template literal phải viết \\p: một dấu \ bị nuốt, lớp ký tự thành "p{L}" và ranh giới từ hỏng.
+  // In a template literal this must be written as double backslash + p: a single backslash is swallowed, the class becomes "p{L}" and the word boundary breaks.
   const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(String(kw).normalize('NFC').toLowerCase())}(?![\\p{L}\\p{N}])`, 'u');
   return re.test(t);
 }
@@ -193,7 +249,7 @@ export function routeFor(agent, text, cfg, routing = loadRouting()) {
   const tiers = cfg?.tiers || preset(routing, 'default').tiers;
   const defEffort = [cfg?.effortDefaults?.[agent], spec.default?.effort].find((l) => EFFORT_LEVELS.includes(l));
   const defTier = TIERS.includes(spec.default?.tier) ? spec.default.tier : 'standard';
-  let best = { tier: defTier, effort: defEffort, model: null, reason: 'mặc định' };
+  let best = { tier: defTier, effort: defEffort, model: null, reason: tr('routing.reasonDefault') };
   const t = String(text || '').normalize('NFC').toLowerCase();
   if (t) {
     let bestScore = -1;
@@ -203,7 +259,7 @@ export function routeFor(agent, text, cfg, routing = loadRouting()) {
       const tier = TIERS.includes(rule.tier) ? rule.tier : defTier;
       const effort = EFFORT_LEVELS.includes(rule.effort) ? rule.effort : defEffort;
       const score = rank(EFFORT_LEVELS, effort) * 10 + rank(TIERS, tier);
-      if (score > bestScore) { bestScore = score; best = { tier, effort, model: rule.model || null, reason: `khớp: "${kw}"` }; }
+      if (score > bestScore) { bestScore = score; best = { tier, effort, model: rule.model || null, reason: tr('routing.reasonMatch', { keyword: kw }) }; }
     }
   }
   // minTier: this agent is never routed below it (reviewer never goes to the light tier).

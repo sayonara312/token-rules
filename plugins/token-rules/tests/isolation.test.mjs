@@ -1,4 +1,5 @@
-// Máy có cấu hình riêng (tắt khoá, đổi mốc, tự khai giá, đã chép luật) không được làm đổi kết quả test.
+import './lang-vi.mjs'; // must come first: the language is cached on first use
+// A machine with its own configuration (keys turned off, thresholds changed, prices declared, rules copied) must not change test results.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

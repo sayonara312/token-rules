@@ -1,4 +1,4 @@
-import './isolate-home.mjs'; // phải đứng đầu: lib đọc HOME ngay khi import
+import './isolate-home.mjs'; // must come first: lib reads HOME as soon as it is imported
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const hooks = path.join(import.meta.dirname, '..', 'hooks');
 const run = (file, input, env) => execFileSync(process.execPath, [path.join(hooks, file)], {
   input: JSON.stringify(input), env: { ...process.env, ...env }, encoding: 'utf8',
 });
-for (const v of Object.keys(process.env)) if (v.startsWith('TOKEN_RULES_')) delete process.env[v];
+for (const v of Object.keys(process.env)) if ((v.startsWith('TOKEN_RULES_') && v !== 'TOKEN_RULES_LANG')) delete process.env[v];
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tr-'));
 
 test('SessionStart injects rules on a new machine, not on resume', () => {

@@ -23,7 +23,7 @@ function hint(input, config) {
     return text.includes(kw);
   };
   const hit = config.keywords.find(matches);
-  return hit ? config.message.replace('{model}', model || 'không rõ') : null;
+  return hit ? config.message.replace('{model}', model || 'unknown') : null;
 }
 
 let raw = '';
@@ -35,7 +35,7 @@ process.stdin.on('end', () => {
     const message = hint(JSON.parse(raw), JSON.parse(readFileSync(configFile, 'utf8')));
     if (message) out = { injectSteps: [{ errorMessage: { userMessage: message } }] };
   } catch (err) {
-    out = { injectSteps: [{ errorMessage: { userMessage: `strong-model-hint hook lỗi: ${err.message}` } }] };
+    out = { injectSteps: [{ errorMessage: { userMessage: `strong-model-hint hook error: ${err.message}` } }] };
   }
   process.stdout.write(JSON.stringify(out));
 });

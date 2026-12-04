@@ -1,4 +1,4 @@
-import './isolate-home.mjs'; // phải đứng đầu: lib đọc HOME ngay khi import
+import './isolate-home.mjs'; // must come first: lib reads HOME as soon as it is imported
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,8 +11,8 @@ import { codexCost } from '../lib/codex.mjs';
 import { R2, isCodex } from '../lib/tools.mjs';
 import { codexUsage, antigravityUsage, report, walkCounter } from '../lib/usage.mjs';
 
-// Dữ liệu trong file này đều là giả.
-for (const v of Object.keys(process.env)) if (v.startsWith('TOKEN_RULES_') || v === 'PLUGIN_ROOT' || v === 'CLAUDECODE') delete process.env[v];
+// All data in this file is fake.
+for (const v of Object.keys(process.env)) if ((v.startsWith('TOKEN_RULES_') && v !== 'TOKEN_RULES_LANG') || v === 'PLUGIN_ROOT' || v === 'CLAUDECODE') delete process.env[v];
 const root = path.join(import.meta.dirname, '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mt-'));
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';

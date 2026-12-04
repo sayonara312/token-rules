@@ -1,15 +1,15 @@
-# Cấu hình Codex cho project. Lưu ý: một số key (model_provider, profile, notify)
-# chỉ đặt được ở ~/.codex/config.toml, không đặt trong file project này.
+# Codex config for this project. Note: some keys (model_provider, profile, notify)
+# can only be set in ~/.codex/config.toml, not in this project file.
 #
-# Dự phòng cùng bậc (Codex không tự đổi; khi model báo hết hạn mức thì đổi tay bằng /model), hết mới hạ bậc:
-#   Sâu    (architect, reviewer): gpt-6.2-astra → gpt-6-astra
-#   Chuẩn  (implementer, chat):   gpt-6.2-sol   → gpt-6.1-sol → gpt-5.6-sol
-#   Nhẹ    (code-finder):         gpt-6-luna    → gpt-5.6-luna
-#   Cao nhất (bậc Sâu bế tắc): gpt-6.2-astra effort xhigh — báo người dùng trước
-# Gói Plus: hạ architect/reviewer xuống effort medium trong .codex/agents/*.toml.
+# Same-tier fallback (Codex does not switch by itself; when a model reports its quota is used up, switch by hand with /model). Move down a tier only after that:
+#   Deep     (architect, reviewer): gpt-6.2-astra → gpt-6-astra
+#   Standard (implementer, chat):   gpt-6.2-sol   → gpt-6.1-sol → gpt-5.6-sol
+#   Light    (code-finder):         gpt-6-luna    → gpt-5.6-luna
+#   Top tier (Deep tier is stuck):  gpt-6.2-astra effort xhigh — tell the user first
+# Plus plan: lower architect/reviewer to effort medium in .codex/agents/*.toml.
 
-model = "gpt-6.2-sol"            # model cho session chính — kiểm tra bằng /model
+model = "gpt-6.2-sol"            # model for the main session — check with /model
 model_reasoning_effort = "medium"
 
 [agents]
-max_threads = 3                  # tối đa 3 subagent chạy song song
+max_threads = 3                  # at most 3 subagents in parallel

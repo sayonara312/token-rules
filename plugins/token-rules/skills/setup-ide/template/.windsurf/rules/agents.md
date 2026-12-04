@@ -1,9 +1,9 @@
 ---
 trigger: always_on
 ---
-Tuân theo toàn bộ quy tắc trong AGENTS.md ở thư mục gốc (Windsurf cũng tự đọc AGENTS.md ở gốc).
+Follow all rules in AGENTS.md at the root folder (Windsurf also reads the root AGENTS.md by itself).
 
-Riêng cho Windsurf:
-- Windsurf không gắn model theo agent. Khi bảng định tuyến trong AGENTS.md chọn tầng khác với model đang dùng,
-  ghi ở đầu câu trả lời: `→ Nên đổi sang [tầng]: lý do`, rồi chờ người dùng đổi ở dropdown dưới ô chat Cascade.
-- Quy trình lặp lại dùng workflow: /plan, /implement, /review (trong .windsurf/workflows/).
+Windsurf only:
+- Windsurf cannot set a model per agent. When the routing table in AGENTS.md picks a tier different from the current model,
+  write `→ Please switch to [tier]: reason` at the start of your reply, then wait for the user to switch in the dropdown under the Cascade chat box.
+- Use workflows for repeated processes: /plan, /implement, /review (in .windsurf/workflows/).

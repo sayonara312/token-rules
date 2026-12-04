@@ -1,13 +1,16 @@
-// Một nguồn luật: file sinh khớp từng byte; kích thước SKILL.md và context SessionStart; nhận ra luật riêng.
+import './lang-vi.mjs'; // must come first: the language is cached on first use
+// One rules source: generated files match byte for byte; SKILL.md and SessionStart context sizes; own rules are recognised.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { build } from '../scripts/build.mjs';
 import { render, ruleVars } from '../lib/rules.mjs';
 import { DEFAULTS } from '../lib/config.mjs';
+import { withLang } from '../lib/i18n.mjs';
 
 const root = path.join(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -18,7 +21,7 @@ const bytes = (text) => Buffer.byteLength(text);
 const SKILL = 'skills/model-selection-rule/SKILL.md';
 const GENERATED = [SKILL, 'skills/model-selection-rule/references/models.md', 'skills/model-selection-rule/references/tools.md', 'skills/setup-ide/template/AGENTS.md', 'skills/setup-ide/template/.agents/rules/agents.md'];
 
-test('file sinh khớp từng byte với rules/source.md, models.json và routing.json', () => {
+test('file sinh khớp từng byte với rules/source.en.md, models.json và routing.json', () => {
   const out = build();
   assert.deepEqual(Object.keys(out), GENERATED);
   for (const [rel, text] of Object.entries(out)) {
@@ -31,7 +34,7 @@ test('build không lấy model người dùng tự khai trên máy', () => {
   const home = tmp();
   write(path.join(home, '.token-rules', 'models.json'), '{"claude":{"families":{"zephyr":"deep"}}}');
   const env = { ...process.env, HOME: home, USERPROFILE: home, TOKEN_RULES_MODELS: '{"codex":{"families":{"zephyr":"deep"}}}' };
-  assert.match(execFileSync(process.execPath, [path.join(root, 'scripts', 'build.mjs'), '--check'], { env, encoding: 'utf8' }), /đã khớp/);
+  assert.match(execFileSync(process.execPath, [path.join(root, 'scripts', 'build.mjs'), '--check'], { env: { ...env, TOKEN_RULES_LANG: 'en' }, encoding: 'utf8' }), /up to date/);
 });
 
 test('SKILL.md tối đa 5120 byte, không có ký hiệu đô-la liền chữ số, dẫn tới references', () => {
@@ -43,21 +46,46 @@ test('SKILL.md tối đa 5120 byte, không có ký hiệu đô-la liền chữ s
 
 test('R1 và R2 của SessionStart và SKILL.md cùng sinh từ một đoạn', () => {
   const vars = ruleVars({ tool: 'skill', thresholds: DEFAULTS });
-  for (const name of ['r1', 'r2']) assert.ok(read(SKILL).includes(render(name, vars)), name);
+  // Shipped files are English even when this process runs in Vietnamese.
+  for (const name of ['r1', 'r2']) assert.ok(read(SKILL).includes(withLang('en', () => render(name, ruleVars({ tool: 'skill', thresholds: DEFAULTS })))), name);
+  // A Vietnamese preview renders without writing anything.
+  for (const name of ['r1', 'r2']) assert.ok(build('vi')[SKILL].includes(render(name, vars)), name);
   const session = ruleVars({ tool: 'claude', thresholds: DEFAULTS });
   for (const name of ['r1', 'r2']) assert.ok(render('session.rules', session).includes(render(name, session)), name);
 });
 
-test('không còn file luật cũ, không còn opusplan trong chữ luật', () => {
-  for (const f of ['rules.md', 'rules-generic.md', 'rules/claude-code.md']) assert.ok(!fs.existsSync(path.join(root, f)), f);
-  for (const f of [...GENERATED, 'rules/source.md']) assert.doesNotMatch(read(f), /opusplan/, f);
-  assert.match(read('skills/setup-ide/template/AGENTS.md'), /^## Tự chọn model/m); // dấu để nhận ra dự án đã có luật riêng
+test('rules/source.vi.md có đủ mọi block của rules/source.en.md', () => {
+  const names = (rel) => [...read(rel).replace(/\r/g, '').matchAll(/^<!-- @([\w.-]+) -->$/gm)].map((m) => m[1]).filter((n) => n !== 'end');
+  const vi = new Set(names('rules/source.vi.md'));
+  const en = names('rules/source.en.md');
+  assert.ok(en.length > 0);
+  assert.deepEqual(en.filter((n) => !vi.has(n)), []);
 });
 
-// ---------- context của SessionStart ----------
+test('không còn file luật cũ, không còn opusplan trong chữ luật', () => {
+  for (const f of ['rules.md', 'rules-generic.md', 'rules/claude-code.md']) assert.ok(!fs.existsSync(path.join(root, f)), f);
+  for (const f of [...GENERATED, 'rules/source.en.md', 'rules/source.vi.md']) assert.doesNotMatch(read(f), /opusplan/, f);
+  assert.match(read('skills/setup-ide/template/AGENTS.md'), /^## Automatic model selection \(routing\)$/m); // marker used to recognise a project that already has its own rules
+});
+
+test('lỗi thiếu block nêu đúng file đang mở block hỏng', () => {
+  const copy = tmp();
+  for (const dir of ['lib', 'locales', 'rules']) fs.cpSync(path.join(root, dir), path.join(copy, dir), { recursive: true });
+  fs.copyFileSync(path.join(root, 'models.json'), path.join(copy, 'models.json'));
+  // Opening marker without its end marker, so the block is not read.
+  fs.appendFileSync(path.join(copy, 'rules', 'source.vi.md'), '\n<!-- @test.broken -->\nhalf a block\n');
+  const script = `const { render } = await import(${JSON.stringify(pathToFileURL(path.join(copy, 'lib', 'rules.mjs')).href)});
+    for (const name of ['test.broken', 'test.absent']) try { render(name); } catch (e) { console.log(e.message); }`;
+  const [broken, absent] = execFileSync(process.execPath, ['--input-type=module', '-e', script],
+    { encoding: 'utf8', env: { ...process.env, HOME: copy, USERPROFILE: copy, TOKEN_RULES_LANG: 'vi' } }).split('\n');
+  assert.match(broken, /rules\/source\.vi\.md/);
+  assert.match(absent, /rules\/source\.en\.md/);
+});
+
+// ---------- SessionStart context ----------
 
 const clean = Object.fromEntries(Object.entries(process.env)
-  .filter(([k]) => !/^(TOKEN_RULES_|CLAUDE_PLUGIN_|CLAUDE_CODE_(ENTRYPOINT|REMOTE)$|PLUGIN_ROOT$)/.test(k)));
+  .filter(([k]) => !/^(TOKEN_RULES_(?!LANG$)|CLAUDE_PLUGIN_|CLAUDE_CODE_(ENTRYPOINT|REMOTE)$|PLUGIN_ROOT$)/.test(k)));
 
 function session({ hook = 'session-start.mjs', args = [], input, env = {}, claudeMd }) {
   const home = tmp();
@@ -81,13 +109,13 @@ const KEYS = ['RULES', 'GUARD', 'ROUTING', 'SHOW_MODEL', 'NUDGE'];
 const keys = (mask) => Object.fromEntries(KEYS.map((k, i) => [`TOKEN_RULES_${k}`, mask & (1 << i) ? 'on' : 'off']));
 const ALL = keys(31);
 const APPS = { cli: { CLAUDE_CODE_ENTRYPOINT: 'cli' }, desktop: { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, cloud: { CLAUDE_CODE_REMOTE: 'true' } };
-// Nhiều chữ nhất: mọi vai khác mặc định cả model lẫn effort, và bắt buộc reviewer.
+// The most text: every role differs from the default in both model and effort, and the reviewer is required.
 const WORST = {
   profile: 'critical', tiers: { cheap: 'sonnet', mid: 'haiku', strong: 'sonnet' },
   effortDefaults: { 'code-finder': 'medium', implementer: 'xhigh', architect: 'xhigh', reviewer: 'medium' },
 };
 const startup = (cwd) => ({ source: 'startup', cwd });
-// Trần 2560 byte chỉ cho trường hợp bật cả luật lẫn chia việc (hai khoá duy nhất thêm chữ); còn lại 2048.
+// The 2560-byte cap is only for rules and delegation both on (the only two keys that add text); otherwise 2048.
 const cap = (env) => (env.TOKEN_RULES_RULES === 'on' && env.TOKEN_RULES_ROUTING === 'on' ? 2560 : 2048);
 
 test('kích thước: mọi tổ hợp khoá, kể cả ở trường hợp nhiều chữ nhất', () => {
@@ -122,6 +150,35 @@ test('kích thước: Codex, Cursor, Antigravity dưới 2048 và không có kh�
       assert.ok(bytes(text) <= 2048, `${bytes(text)} byte`);
       assert.doesNotMatch(text, /Giao việc/);
     }
+  }
+});
+
+// Character ceilings on text that every session pays for. Raise one only on purpose.
+const frontmatter = (rel) => read(rel).replace(/\r/g, '').split('\n---')[0];
+const MANUAL_SKILLS = ['doctor', 'setup-ide'];
+
+test('doctor and setup-ide are manual only, so their descriptions are not loaded', () => {
+  for (const name of MANUAL_SKILLS) assert.match(frontmatter(`skills/${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
+});
+
+test('loaded skill and agent descriptions stay under the ceiling', () => {
+  const files = [
+    ...fs.readdirSync(path.join(root, 'agents')).map((f) => `agents/${f}`),
+    ...fs.readdirSync(path.join(root, 'skills')).filter((d) => !MANUAL_SKILLS.includes(d)).map((d) => `skills/${d}/SKILL.md`),
+  ];
+  const total = files.reduce((sum, f) => sum + frontmatter(f).match(/^description: "?(.*?)"?$/m)[1].length, 0);
+  assert.ok(total <= 560, `${total} characters`);
+});
+
+test('SessionStart text and the guard note stay under the ceiling', () => {
+  for (const lang of ['en', 'vi']) {
+    const length = (env) => session({ input: startup(project()), env: { TOKEN_RULES_LANG: lang, ...env } }).length;
+    const plain = length({});
+    const routed = length({ TOKEN_RULES_ROUTING: 'on' });
+    assert.ok(plain > 0 && plain <= 1200, `${lang} default: ${plain} characters`);
+    assert.ok(routed <= 1600, `${lang} routing: ${routed} characters`);
+    const note = JSON.parse(read(`locales/${lang}.json`))['guard.note'];
+    assert.ok(note.length <= 160, `${lang} guard.note: ${note.length} characters`);
   }
 });
 

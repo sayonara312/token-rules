@@ -1,5 +1,5 @@
 {
-  "tierNames": { "light": "Nhẹ", "standard": "Chuẩn", "deep": "Sâu", "top": "Cao nhất" },
+  "tiers": ["light", "standard", "deep", "top"],
   "names": {
     "haiku": "Haiku",
     "sonnet": "Sonnet",
@@ -16,7 +16,7 @@
     "carbon": "Carbon",
     "neon": "Neon"
   },
-  "tiersChecked": "2026-11-28",
+  "tiersChecked": "2026-12-04",
   "claude": {
     "switch": "/model {family}",
     "r2": ["deep"],
@@ -27,7 +27,7 @@
       "opus": "deep",
       "fable": "top"
     },
-    "pricesChecked": "2026-12-03",
+    "pricesChecked": "2026-12-04",
     "priceSource": "https://platform.claude.com/docs/en/about-claude/pricing",
     "priceColumns": ["input", "output", "cacheRead"],
     "prices": {
@@ -57,8 +57,8 @@
       "sol": "standard",
       "astra": "deep"
     },
-    "pricesChecked": "2026-12-03",
-    "priceSource": "https://developers.openai.com/api/docs/pricing.md (bậc Standard)",
+    "pricesChecked": "2026-12-04",
+    "priceSource": "https://developers.openai.com/api/docs/pricing.md (Standard tier)",
     "priceColumns": ["input", "cachedInput", "cacheWrite30m", "output"],
     "longContext": 272000,
     "prices": {
@@ -90,7 +90,7 @@
     "switch": "/model",
     "r2": ["deep", "top"],
     "pricesChecked": "2026-12-04",
-    "priceSource": "https://ai.google.dev/gemini-api/docs/pricing (bậc Standard) và https://cloud.google.com/model-garden/pricing (Global)",
+    "priceSource": "https://ai.google.dev/gemini-api/docs/pricing (Standard tier) and https://cloud.google.com/model-garden/pricing (Global)",
     "priceColumns": ["input", "output", "cacheRead"],
     "priceFallback": ["claude"],
     "prices": {

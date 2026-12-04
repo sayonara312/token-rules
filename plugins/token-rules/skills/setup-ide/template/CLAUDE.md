@@ -1,7 +1,7 @@
 @AGENTS.md
 
-## Riêng cho Claude Code
+## Claude Code only
 
-- Luật đầu session, subagent và hook do plugin token-rules lo: không chép `.claude/agents/`, hook hay model session vào dự án.
-- Chạy song song: CLI dùng `claude --worktree` mỗi terminal; app desktop thì yêu cầu session tổng tạo session con, mỗi session code một worktree.
-- Xem hạn mức còn lại bằng `/usage`.
+- The token-rules plugin handles session-start rules, subagents and hooks: do not copy `.claude/agents/`, hooks or the session model into the project.
+- Parallel runs: in the CLI use `claude --worktree`, one per terminal; in the desktop app ask the lead session to create child sessions, with one worktree per coding session.
+- Check your remaining quota with `/usage`.

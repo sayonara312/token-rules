@@ -1,68 +1,76 @@
 {
   "name": "token-rules",
   "displayName": "Token rules",
-  "version": "2.0.1",
-  "description": "R1 một session một kết quả, R2 model rẻ để làm, model mạnh để nghĩ: nạp luật đầu session, nhắc khi session đắt, skill chọn model; tuỳ chọn chia việc cho subagent và hiện model, effort thật",
+  "version": "2.1.0",
+  "description": "token-rules by Nura. R1 one session, one outcome; R2 a cheap model does, a strong model thinks: loads the rules at session start, warns when a session gets expensive, adds a model-selection skill; optional delegation to subagents and display of the real model and effort",
   "author": {
     "name": "Trọng Phan"
   },
+  "homepage": "https://github.com/sayonara312/token-rules",
   "repository": "https://github.com/sayonara312/token-rules",
   "license": "MIT",
-  "keywords": ["tokens", "hooks", "subagent", "model-routing"],
+  "keywords": ["tokens", "cost", "context", "hooks", "rules", "subagent", "model-routing"],
   "userConfig": {
     "rules": {
       "type": "string",
-      "title": "Nạp luật R1/R2",
-      "description": "Nạp luật đầu session. auto = bật, trừ khi ~/.token-rules/config.json hoặc biến TOKEN_RULES_RULES nói khác.",
+      "title": "Load the R1/R2 rules",
+      "description": "Load the rules at session start. auto = on, unless ~/.token-rules/config.json or TOKEN_RULES_RULES says otherwise.",
       "options": ["auto", "on", "off"],
       "default": "auto"
     },
     "guard": {
       "type": "string",
-      "title": "Nhắc khi session đắt",
-      "description": "Nhắc khi chạm ngân sách, context lớn hoặc chạy model đắt. auto = bật.",
+      "title": "Warn when a session gets expensive",
+      "description": "Warn on budget, large context or an expensive model. auto = on.",
       "options": ["auto", "on", "off"],
       "default": "auto"
     },
     "routing": {
       "type": "string",
-      "title": "Chia việc cho subagent",
-      "description": "Nạp bảng vai và gợi ý tầng theo từng prompt. auto = tắt.",
+      "title": "Delegate to subagents",
+      "description": "Load the role table and a tier hint per prompt. auto = off.",
       "options": ["auto", "on", "off"],
       "default": "auto"
     },
     "show_model": {
       "type": "string",
-      "title": "Hiện model thật",
-      "description": "Hiện model và effort sau mỗi lượt và mỗi subagent. auto = tắt.",
+      "title": "Show the real model",
+      "description": "Show model and effort after each turn and each subagent. auto = off.",
       "options": ["auto", "on", "off"],
       "default": "auto"
     },
     "nudge": {
       "type": "string",
-      "title": "Nhắc khi model đắt tự làm",
-      "description": "Nhắc giao subagent khi phiên chính tự sửa/tìm quá nhiều. auto = tắt.",
+      "title": "Remind when an expensive model works alone",
+      "description": "Suggest delegating when the main session edits or searches too much itself. auto = off.",
       "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
+    "language": {
+      "type": "string",
+      "title": "Language",
+      "description": "Language of the injected rules and hook messages. auto = ~/.token-rules/config.json or TOKEN_RULES_LANG, else English.",
+      "options": ["auto", "en", "vi"],
       "default": "auto"
     },
     "model_cheap": {
       "type": "string",
-      "title": "Model tầng rẻ (code-finder)",
-      "description": "Tìm code, đọc log, chạy test. auto = mặc định (model bậc Nhẹ).",
+      "title": "Cheap tier model (code-finder)",
+      "description": "Find code, read logs, run tests. auto = default (a Light-tier model).",
       "options": ["auto", "haiku", "sonnet", "opus"],
       "default": "auto"
     },
     "model_mid": {
       "type": "string",
-      "title": "Model tầng vừa (implementer, reviewer diff nhỏ)",
-      "description": "Viết code + test theo brief. auto = mặc định (model bậc Chuẩn).",
+      "title": "Mid tier model (implementer, reviewer on small diffs)",
+      "description": "Write code + tests from a brief. auto = default (a Standard-tier model).",
       "options": ["auto", "haiku", "sonnet", "opus"],
       "default": "auto"
     },
     "model_strong": {
       "type": "string",
-      "title": "Model tầng mạnh (architect, reviewer)",
-      "description": "Plan, kiến trúc, review. auto = mặc định (model bậc Sâu); hết quota thì hạ một bậc.",
+      "title": "Strong tier model (architect, reviewer)",
+      "description": "Plan, architecture, review. auto = default (a Deep-tier model); when quota runs out, move down one tier.",
       "options": ["auto", "haiku", "sonnet", "opus", "fable"],
       "default": "auto"
     }

@@ -1,21 +1,23 @@
 #!/usr/bin/env node
-// Chuyển cấu hình từ plugin cũ sang token-rules.
+// Migrates configuration from an old plugin to token-rules.
 //   node scripts/migrate.mjs --from nura
-// nura-setup-ide luôn chia việc, hiện model và nhắc tự làm; token-rules mặc định tắt cả ba, nên ghi chúng vào
-// ~/.token-rules/config.json. Khoá người dùng đã đặt thì giữ nguyên; file hỏng thì không ghi.
+// nura-setup-ide always delegates, shows the model and nudges against self-work; token-rules has all three off by
+// default, so they are written to ~/.token-rules/config.json, with language "vi" because that plugin was
+// Vietnamese only. Keys the user already set are kept; a corrupt file is not written.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { userFile, userLayer, legacyPlugins } from '../lib/config.mjs';
+import { t } from '../lib/i18n.mjs';
 
-const SOURCES = { nura: { routing: true, showModel: true, nudge: true } };
+const SOURCES = { nura: { routing: true, showModel: true, nudge: true, language: 'vi' } };
 
 export function migrate(from, env = process.env) {
-  if (!Object.hasOwn(SOURCES, from)) throw new Error(`dùng: node scripts/migrate.mjs --from ${Object.keys(SOURCES).join('|')}`);
+  if (!Object.hasOwn(SOURCES, from)) throw new Error(t('migrate.usage', { sources: Object.keys(SOURCES).join('|') }));
   const file = userFile(env);
-  if (!file) throw new Error('không xác định được thư mục nhà');
+  if (!file) throw new Error(t('migrate.noHome'));
   const old = userLayer(env);
-  if (old?.error) throw new Error(`${old.error}. Chưa ghi gì: sửa file rồi chạy lại.`);
+  if (old?.error) throw new Error(t('migrate.corrupt', { error: old.error }));
   const data = old?.data ?? {};
   const added = Object.entries(SOURCES[from]).filter(([key]) => data[key] === undefined);
   const kept = Object.keys(SOURCES[from]).filter((key) => data[key] !== undefined);
@@ -23,20 +25,20 @@ export function migrate(from, env = process.env) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify({ ...data, ...Object.fromEntries(added) }, null, 2)}\n`);
   }
-  return { file, added: added.map(([key]) => key), kept };
+  return { file, added: added.map(([key]) => key), values: added.map(([key, value]) => `${key} = ${value}`), kept };
 }
 
 function main() {
   const at = process.argv.indexOf('--from');
   try {
-    const { file, added, kept } = migrate(at > 0 ? process.argv[at + 1] : '');
-    console.log(added.length ? `Đã ghi ${added.join(', ')} = true vào ${file}` : `Không ghi gì: ${file} đã đặt đủ các khoá.`);
-    if (kept.length) console.log(`Giữ nguyên khoá đã đặt: ${kept.join(', ')}`);
-    console.log('Model theo bậc đã chọn ở plugin cũ không chuyển sang được: đặt lại bằng `/plugin configure token-rules@token-rules`.');
-    console.log('File `.claude/nura-setup-ide.json` của dự án vẫn được đọc khi chưa có `.claude/token-rules.json`, nhưng không bật, tắt khoá nào.');
+    const { file, added, values, kept } = migrate(at > 0 ? process.argv[at + 1] : '');
+    console.log(added.length ? t('migrate.written', { keys: values.join(', '), file }) : t('migrate.nothing', { file }));
+    if (kept.length) console.log(t('migrate.kept', { keys: kept.join(', ') }));
+    console.log(t('migrate.models'));
+    console.log(t('migrate.projectFile'));
     const { nura } = legacyPlugins(process.env, process.cwd());
-    if (nura) console.log(`${nura} bản cũ còn cài (đang làm tắt ba khoá trên): gỡ bằng \`claude plugin uninstall ${nura}\`.`);
-    console.log('Mở session mới để có hiệu lực.');
+    if (nura) console.log(t('migrate.legacy', { name: nura }));
+    console.log(t('migrate.restart'));
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;

@@ -1,3 +1,4 @@
+import './lang-vi.mjs'; // must come first: the language is cached on first use
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { simulateFile } from '../lib/simulate.mjs';

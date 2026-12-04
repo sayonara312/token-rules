@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig, isExpensive, lastMainModel, stateDir, turnStatePath, overThreshold } from '../lib/routing.mjs';
+import { t } from '../lib/i18n.mjs';
 import { claudeFeature } from '../lib/tools.mjs';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -59,11 +60,11 @@ function main(raw) {
       const over = overThreshold(state, cfg);
       if (over.edit && !state.nudged.edit) {
         state.nudged.edit = true;
-        msgs.push(`token-rules: phiên chính (${model}) đã tự sửa ${state.edits.length} file trong lượt này. Việc code theo brief nên giao \`token-rules:implementer\` (model ${cfg.tiers.standard}).`);
+        msgs.push(t('toolCounter.edit', { model, n: state.edits.length, implementer: cfg.tiers.standard }));
       }
       if (over.search && !state.nudged.search) {
         state.nudged.search = true;
-        msgs.push(`token-rules: phiên chính (${model}) đã tự tìm/đọc ${state.searches} lần trong lượt này. Việc tìm code, đọc log nên giao \`token-rules:code-finder\` (model ${cfg.tiers.light}).`);
+        msgs.push(t('toolCounter.search', { model, n: state.searches, finder: cfg.tiers.light }));
       }
     }
   }

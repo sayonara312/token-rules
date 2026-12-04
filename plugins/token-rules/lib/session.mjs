@@ -1,14 +1,17 @@
-// Phần chia việc của SessionStart (chỉ Claude Code): khối "Giao việc" nạp vào context và dòng trạng thái.
-// Chữ nằm ở rules/source.md; model/effort mặc định của từng vai đọc từ frontmatter agents/*.md.
-// Dự án hoặc ~/.claude/CLAUDE.md đã có mục chia việc riêng thì bỏ bảng vai, giữ phần riêng của plugin.
+// The delegation part of SessionStart (Claude Code only): the routing block loaded into context, and the status line.
+// The text lives in rules/source.en.md (rules/source.<lang>.md per language); each role's default model/effort is read from the agents/*.md frontmatter.
+// When the project or ~/.claude/CLAUDE.md already has its own delegation section, the role table is dropped and
+// the plugin keeps only its own part.
 import fs from 'node:fs';
 import path from 'node:path';
 import { claudeDir } from './config.mjs';
+import { t, tAll } from './i18n.mjs';
 import { loadConfig, loadRouting, detectApp } from './routing.mjs';
 import { render } from './rules.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const OWN_MARK = /^## (Tự chọn model|Giao việc)/m;
+// Headings of an existing delegation section, in every language (the section may have been written in any of them).
+const ownMark = () => new RegExp(`^## (${tAll('session.ownMark').join('|')})`, 'm');
 
 export function ownRoutingFile(cwd, env = process.env) {
   const files = [
@@ -17,7 +20,8 @@ export function ownRoutingFile(cwd, env = process.env) {
     path.join(cwd, '.claude', 'CLAUDE.md'),
     path.join(claudeDir(env), 'CLAUDE.md'),
   ];
-  return files.find((f) => { try { return OWN_MARK.test(fs.readFileSync(f, 'utf8')); } catch { return false; } }) ?? null;
+  const mark = ownMark();
+  return files.find((f) => { try { return mark.test(fs.readFileSync(f, 'utf8')); } catch { return false; } }) ?? null;
 }
 
 function frontmatter(agent) {
@@ -26,7 +30,7 @@ function frontmatter(agent) {
   return { model: field('model'), effort: field('effort') };
 }
 
-// Vai nào có model hoặc effort hiệu lực khác mặc định của agent: "implementer model=… effort=…".
+// Roles whose effective model or effort differs from the agent's default: "implementer model=… effort=…".
 function overrides(config) {
   return Object.entries(loadRouting().taskRouting).flatMap(([agent, spec]) => {
     const def = frontmatter(agent);
@@ -47,12 +51,15 @@ export function routingSection(cwd, env = process.env) {
   if (app === 'desktop' || app === 'cloud') lines.push(render(`app.${app}`));
   if (config.requireReview) lines.push(render('session.critical'));
 
-  const rulesFrom = !own ? 'luật: plugin'
-    : own.startsWith(cwd) ? `luật: dự án (${own.slice(cwd.length + 1).replace(/\\/g, '/')})`
-    : 'luật: ~/.claude/CLAUDE.md';
+  const rulesFrom = !own ? t('session.rulesPlugin')
+    : own.startsWith(cwd) ? t('session.rulesProject', { file: own.slice(cwd.length + 1).replace(/\\/g, '/') })
+    : t('session.rulesUser');
   const version = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8')).version;
   const { tiers } = config;
-  let status = `token-rules ${version} · node ${process.version} · ${rulesFrom} · app: ${app} · profile: ${config.profile} (${config.sources.profile}) · rẻ=${tiers.light} vừa=${tiers.standard} mạnh=${tiers.deep}`;
+  let status = t('session.status', {
+    version, node: process.version, rulesFrom, app, profile: config.profile, source: config.sources.profile,
+    light: tiers.light, standard: tiers.standard, deep: tiers.deep,
+  });
   if (config.warning) status += ` · ⚠ ${config.warning}`;
   return { context: lines.join('\n'), status };
 }

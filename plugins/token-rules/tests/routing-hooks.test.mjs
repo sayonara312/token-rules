@@ -1,9 +1,10 @@
+import './lang-vi.mjs'; // must come first: the language is cached on first use
 // Tests for the routing hooks. Run: node --test "plugins/token-rules/tests/*.test.mjs"
 // Hooks are run as real child processes (stdin JSON in, stdout JSON out), as Claude Code does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -25,10 +26,10 @@ const tmp = () => mkdtempSync(join(tmpdir(), 'routing-test-'));
 function baseEnv(extra = {}) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) {
-    if (k.startsWith('CLAUDE_PLUGIN_OPTION_') || k.startsWith('TOKEN_RULES_') || k === 'CLAUDE_CODE_ENTRYPOINT' || k === 'CLAUDE_CODE_REMOTE' || k === 'PLUGIN_ROOT') delete env[k];
+    if (k.startsWith('CLAUDE_PLUGIN_OPTION_') || (k.startsWith('TOKEN_RULES_') && k !== 'TOKEN_RULES_LANG') || k === 'CLAUDE_CODE_ENTRYPOINT' || k === 'CLAUDE_CODE_REMOTE' || k === 'PLUGIN_ROOT') delete env[k];
   }
   const home = tmp();
-  // routing, showModel, nudge mặc định tắt: các test này kiểm tra hành vi khi đã bật.
+  // routing, showModel and nudge are off by default: these tests check behaviour once they are on.
   const on = { TOKEN_RULES_ROUTING: '1', TOKEN_RULES_SHOW_MODEL: '1', TOKEN_RULES_NUDGE: '1' };
   return { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: home, ...on, CLAUDE_PLUGIN_ROOT: PLUGIN, ...extra };
 }
@@ -71,9 +72,9 @@ test('loadConfig: dự án profile small + tiers riêng đè userConfig', () => 
   const c = loadConfig(dir, { CLAUDE_PLUGIN_OPTION_MODEL_MID: 'opus', CLAUDE_PLUGIN_OPTION_MODEL_STRONG: 'opus' });
   assert.equal(c.profile, 'small');
   assert.equal(c.sources.profile, 'dự án');
-  assert.equal(c.tiers.deep, 'sonnet'); // preset small thắng userConfig
-  assert.equal(c.tiers.standard, 'sonnet');    // preset small thắng userConfig opus
-  assert.equal(c.tiers.light, 'sonnet');  // key riêng của dự án
+  assert.equal(c.tiers.deep, 'sonnet'); // the small preset beats userConfig
+  assert.equal(c.tiers.standard, 'sonnet');    // the small preset beats userConfig opus
+  assert.equal(c.tiers.light, 'sonnet');  // the project's own key
   assert.equal(c.sources.light, 'dự án');
   assert.equal(c.nudge.maxSelfEdits, 7);
   assert.equal(c.nudge.maxSelfSearches, 12);
@@ -135,11 +136,11 @@ test('modelFamily / detectApp / classifyPrompt', () => {
   assert.equal(classifyPrompt('fix lỗi đăng nhập', kw), 'standard');
   assert.equal(classifyPrompt('tìm chỗ cần fix và review lại', kw), 'deep'); // strong > mid > cheap
   assert.equal(classifyPrompt('cảm ơn nhé', kw), null);
-  assert.equal(classifyPrompt('giải thích logic này', kw), null); // "log" không khớp trong "logic"
-  assert.equal(classifyPrompt('tìm hiểu trên mạng xem', kw), null); // exclude: không cheap
+  assert.equal(classifyPrompt('giải thích logic này', kw), null); // "log" does not match inside "logic"
+  assert.equal(classifyPrompt('tìm hiểu trên mạng xem', kw), null); // exclude: not cheap
   assert.equal(classifyPrompt('tìm file docs ở đâu', kw), null);
-  assert.equal(classifyPrompt('research cách fix lỗi này', kw), 'standard'); // exclude chỉ chặn cheap
-  assert.equal(classifyPrompt('tìm file rồi fix lỗi', kw), null); // mid + cheap nhập nhằng
+  assert.equal(classifyPrompt('research cách fix lỗi này', kw), 'standard'); // exclude only blocks cheap
+  assert.equal(classifyPrompt('tìm file rồi fix lỗi', kw), null); // mid + cheap is ambiguous
   assert.equal(classifyPrompt('xem log lỗi', kw), 'light');
   assert.equal(classifyPrompt('phân loại 500 ticket', kw), 'light');
   assert.equal(classifyPrompt('gắn tag cho bài viết', kw), 'light');
@@ -148,8 +149,8 @@ test('modelFamily / detectApp / classifyPrompt', () => {
   assert.equal(classifyPrompt('tìm root cause lỗi timeout', kw), 'deep');
   assert.equal(classifyPrompt('viết tài liệu hướng dẫn', kw), 'standard');
   assert.equal(classifyPrompt('tóm tắt cuộc họp', kw), 'standard');
-  assert.equal(classifyPrompt('tìm file docs chính thức rồi tóm tắt', kw), 'standard'); // exclude chỉ chặn cheap
-  assert.equal(classifyPrompt('find the bug, tìm cho tôi', kw), null); // đã bỏ từ đơn "tìm"/"find"
+  assert.equal(classifyPrompt('tìm file docs chính thức rồi tóm tắt', kw), 'standard'); // exclude only blocks cheap
+  assert.equal(classifyPrompt('find the bug, tìm cho tôi', kw), null); // single-word keywords were dropped
 });
 
 test('từ khoá chỉ khớp nguyên từ, kể cả khi dính chữ tiếng Việt, tiếng Anh hoặc số', () => {
@@ -160,7 +161,7 @@ test('từ khoá chỉ khớp nguyên từ, kể cả khi dính chữ tiếng Vi
   assert.equal(classifyPrompt('review trang preview', kw), 'deep');
   assert.equal(classifyPrompt('nâng lên fix2', kw), null);
   assert.equal(classifyPrompt('đổi biến đcode', kw), null);
-  assert.equal(classifyPrompt('(fix) {code}', kw), 'standard'); // dấu câu là ranh giới
+  assert.equal(classifyPrompt('(fix) {code}', kw), 'standard'); // punctuation is a boundary
   assert.equal(effortFor('implementer', 'reformat dữ liệu', loadConfig(tmp(), {})), 'medium'); // "format" trong "reformat"
 });
 
@@ -201,7 +202,7 @@ test('tool-counter: sửa lại cùng 1 file không tính thêm', () => {
 test('tool-counter: input có agent_id → không đếm', () => {
   const env = baseEnv({ CLAUDE_PLUGIN_DATA: tmp() });
   for (const f of ['a.js', 'b.js', 'c.js', 'd.js']) assert.equal(ctx(edit(env, f, { agent_id: 'ag1', agent_type: 'token-rules:implementer' })), undefined);
-  assert.equal(ctx(edit(env, 'e.js')), undefined); // mới 1 file của phiên chính
+  assert.equal(ctx(edit(env, 'e.js')), undefined); // only 1 file from the main session so far
   assert.equal(ctx(edit(env, 'f.js')), undefined);
   assert.ok(ctx(edit(env, 'g.js')), 'đủ 3 file của phiên chính mới nhắc');
 });
@@ -275,7 +276,7 @@ test('main-model: đã giao subagent → không cảnh báo', () => {
 // ---------- (c) model-context ----------
 
 function promptCtx(transcript, prompt, cwd = tmp()) {
-  return ctx(runHook('model-context.mjs', { session_id: 's1', transcript_path: transcript, cwd, prompt, hook_event_name: 'UserPromptSubmit' }, baseEnv({ CLAUDE_PLUGIN_DATA: tmp() })));
+  return ctx(runHook('model-context.mjs', { session_id: 's1', transcript_path: transcript, cwd, prompt, hook_event_name: 'UserPromptSubmit' }, baseEnv({ CLAUDE_PLUGIN_DATA: tmp(), TOKEN_GUARD_STATE_DIR: tmp() })));
 }
 
 test('model-context: opus + việc tìm kiếm → gợi ý code-finder', () => {
@@ -297,7 +298,7 @@ test('model-context: sonnet + việc kiến trúc → gợi ý tầng mạnh', (
 test('model-context: prompt trung tính, hoặc model đã đúng tầng → không có Gợi ý tầng', () => {
   assert.doesNotMatch(promptCtx(OPUS, 'cảm ơn, tiếp tục nhé'), /Gợi ý tầng/);
   assert.doesNotMatch(promptCtx(SONNET, 'cảm ơn, tiếp tục nhé'), /Gợi ý tầng/);
-  assert.doesNotMatch(promptCtx(OPUS, 'lên kiến trúc cho module X'), /Gợi ý tầng/); // opus làm việc mạnh là đúng
+  assert.doesNotMatch(promptCtx(OPUS, 'lên kiến trúc cho module X'), /Gợi ý tầng/); // opus doing deep work is correct
   assert.doesNotMatch(promptCtx(SONNET, 'tìm file cấu hình ở đâu'), /Gợi ý tầng/);
 });
 
@@ -305,6 +306,27 @@ test('model-context: lượt đầu chưa có model → giữ câu cũ, không g
   const t = promptCtx(EMPTY, 'tìm file cấu hình ở đâu');
   assert.match(t, /chưa có lượt trước/);
   assert.doesNotMatch(t, /Gợi ý tầng/);
+});
+
+test('model-context: dòng model chỉ chèn khi đổi, khi có gợi ý, hoặc sau compact', () => {
+  const env = baseEnv({ CLAUDE_PLUGIN_DATA: tmp(), TOKEN_GUARD_STATE_DIR: tmp() });
+  const tp = join(tmp(), 't.jsonl');
+  const reply = (model, effort) => `${JSON.stringify({ type: 'assistant', effort, message: { model } })}\n`;
+  const send = (prompt = 'cảm ơn, tiếp tục nhé') =>
+    ctx(runHook('model-context.mjs', { session_id: 'once', transcript_path: tp, cwd: tmp(), prompt, hook_event_name: 'UserPromptSubmit' }, env));
+  writeFileSync(tp, reply('claude-opus-5-5', 'high'));
+  assert.match(send(), /claude-opus-5-5 · effort high/);
+  assert.equal(send(), undefined);
+  assert.match(send('tìm file cấu hình ở đâu'), /claude-opus-5-5[\s\S]*Gợi ý tầng/);
+  appendFileSync(tp, reply('claude-opus-5-5', 'low'));
+  assert.match(send(), /effort low/);
+  appendFileSync(tp, reply('claude-sonnet-5-5', 'low'));
+  assert.match(send(), /claude-sonnet-5-5/);
+  assert.equal(send(), undefined);
+  appendFileSync(tp, `${JSON.stringify({ type: 'system', subtype: 'compact_boundary' })}\n`);
+  assert.match(send(), /claude-sonnet-5-5/);
+  for (let i = 0; i < 9; i++) assert.equal(send(), undefined);
+  assert.match(send(), /claude-sonnet-5-5/); // the 10th prompt repeats it
 });
 
 // ---------- (d) session-start ----------
@@ -340,7 +362,7 @@ test('session-start: dự án profile critical → reviewer bắt buộc + trạ
   assert.match(ctx(out), /token-rules:reviewer/);
   assert.match(ctx(out), /Dự án dùng profile critical/);
   assert.match(out.systemMessage, /profile: critical \(dự án\)/);
-  // tầng vừa = opus khác mặc định sonnet → dặn truyền model
+  // standard tier = opus differs from the default sonnet → tell it to pass the model
   assert.match(ctx(out), /truyền khác mặc định: implementer model=opus/);
 });
 
@@ -365,15 +387,15 @@ test('session-start: context không vượt 10 000 ký tự', () => {
   assert.ok(ctx(out).length < 10000);
 });
 
-// ---------- (e) effort + model theo loại việc ----------
+// ---------- (e) effort + model by kind of task ----------
 
 test('effortFor: implementer vặt → low, khó → high, trung tính → medium', () => {
   const cfg = loadConfig(tmp(), {});
   assert.equal(effortFor('implementer', 'đổi tên biến x thành y', cfg), 'low');
   assert.equal(effortFor('implementer', 'sửa bug race condition trong queue', cfg), 'high');
   assert.equal(effortFor('implementer', 'thêm nút xoá vào danh sách', cfg), 'medium');
-  assert.equal(effortFor('implementer', 'ĐỔI TÊN biến', cfg), 'low'); // không phân biệt hoa thường
-  assert.equal(effortFor('implementer', 'đổi tên và sửa race condition', cfg), 'high'); // mức nặng nhất thắng
+  assert.equal(effortFor('implementer', 'ĐỔI TÊN biến', cfg), 'low'); // case-insensitive
+  assert.equal(effortFor('implementer', 'đổi tên và sửa race condition', cfg), 'high'); // the heaviest level wins
   assert.equal(effortFor('code-finder', 'bảo mật', cfg), 'low');
 });
 
@@ -393,7 +415,7 @@ test('routeFor: tầng + model thật + effort', () => {
   assert.deepEqual(pick(routeFor('implementer', 'sửa bug race condition', cfg)), { tier: 'standard', model: 'sonnet', effort: 'high' });
   assert.deepEqual(pick(routeFor('implementer', 'làm tính năng mới', cfg)), { tier: 'standard', model: 'sonnet', effort: 'medium' });
   assert.deepEqual(pick(routeFor('reviewer', 'review nhanh diff nhỏ', cfg)), { tier: 'standard', model: 'sonnet', effort: 'medium' });
-  assert.deepEqual(pick(routeFor('reviewer', 'review PR này', cfg)), { tier: 'deep', model: 'opus', effort: 'high' }); // mặc định mạnh
+  assert.deepEqual(pick(routeFor('reviewer', 'review PR này', cfg)), { tier: 'deep', model: 'opus', effort: 'high' }); // deep by default
   assert.deepEqual(pick(routeFor('implementer', 'refactor lớn module auth', cfg)), { tier: 'deep', model: 'opus', effort: 'high' });
   assert.deepEqual(pick(routeFor('architect', 'phân tích BA yêu cầu mới', cfg)), { tier: 'deep', model: 'opus', effort: 'high' });
   assert.deepEqual(pick(routeFor('architect', 'tìm root cause lỗi này', cfg)), { tier: 'deep', model: 'opus', effort: 'high' });
@@ -404,7 +426,7 @@ test('routeFor: tầng + model thật + effort', () => {
   assert.equal(routeFor('implementer', 'đổi tên x', cfg).reason, 'khớp: "đổi tên"');
   assert.equal(routeFor('implementer', '', cfg).reason, 'mặc định');
   assert.equal(routeFor('không-có', 'x', cfg), null);
-  // reviewer không bao giờ xuống tầng rẻ
+  // reviewer never drops to the cheap tier
   const cheapRouting = { ...loadRouting(), taskRouting: { reviewer: { default: { tier: 'light', effort: 'low' }, minTier: 'standard', rules: [] } } };
   assert.equal(routeFor('reviewer', 'x', cfg, cheapRouting).tier, 'standard');
   assert.equal(loadRouting().taskRouting.reviewer.minTier, 'standard');
@@ -436,7 +458,7 @@ test('loadConfig: effortDefaults — mặc định, profile small/critical, file
   assert.equal(critical.effortDefaults.reviewer, 'xhigh');
   const own = loadConfig(projectWith({ profile: 'small', effortDefaults: { reviewer: 'max', architect: 'bậy' } }), {});
   assert.equal(own.effortDefaults.reviewer, 'max');
-  assert.equal(own.effortDefaults.architect, 'medium'); // mức không hợp lệ bị bỏ qua
+  assert.equal(own.effortDefaults.architect, 'medium'); // an invalid level is ignored
   assert.equal(own.effortDefaults.implementer, 'low');
   const only = loadConfig(projectWith({ effortDefaults: { reviewer: 'max' } }), {});
   assert.equal(only.effortDefaults.reviewer, 'max');
@@ -469,7 +491,7 @@ test('bảng Model + effort theo loại việc ở references, không nạp đ�
   const c = ctx(sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }));
   assert.doesNotMatch(c, /Model \+ effort theo loại việc/);
   const ref = readFileSync(join(PLUGIN, 'skills', 'model-selection-rule', 'references', 'models.md'), 'utf8');
-  assert.match(ref, /\| implementer \| sonnet\/medium \| haiku\/low: đổi tên/);
+  assert.match(ref, /\| implementer \| sonnet\/medium \| haiku\/low: rename/);
   assert.match(ref, /\| reviewer \| opus\/high \|/);
   assert.ok(c.length <= 9500, `độ dài ${c.length}`);
   const crit = ctx(sessionStart({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, projectWith({ profile: 'critical' })));
@@ -485,7 +507,7 @@ test('model-context: tìm hiểu trên mạng → không gợi ý code-finder; t
   }
   assert.match(promptCtx(OPUS, 'tìm file cấu hình build ở đâu'), /code-finder.*\(haiku, effort low\)/);
   assert.match(promptCtx(OPUS, 'tìm file cấu hình build ở đâu'), /khớp: "tìm file"/);
-  assert.doesNotMatch(promptCtx(OPUS, 'tìm file rồi fix lỗi'), /Gợi ý/); // mid + cheap nhập nhằng
+  assert.doesNotMatch(promptCtx(OPUS, 'tìm file rồi fix lỗi'), /Gợi ý/); // mid + cheap is ambiguous
   assert.match(promptCtx(OPUS, 'đọc log dài của service và đối chiếu'), /code-finder.*sonnet, effort medium/);
 });
 
@@ -508,5 +530,5 @@ test('hooks.json: có PostToolUse đúng matcher, giữ hook cũ', () => {
   for (const ev of ['SessionStart', 'SubagentStop', 'Stop', 'UserPromptSubmit', 'PostToolUse']) assert.ok(h[ev], ev);
   assert.equal(h.PostToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Read|Agent|Task');
   assert.match(h.PostToolUse[0].hooks[0].command, /tool-counter\.mjs/);
-  assert.equal(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version, '2.0.1');
+  assert.equal(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version, '2.1.0');
 });

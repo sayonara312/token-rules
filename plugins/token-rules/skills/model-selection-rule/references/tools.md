@@ -1,65 +1,65 @@
-<!-- Sinh từ rules/source.md bằng scripts/build.mjs, đừng sửa tay. -->
+<!-- Generated from rules/source.en.md by scripts/build.mjs, do not edit. -->
 
-# Công cụ và session
+# Tools and sessions
 
-## Ghi chú theo công cụ
-- **Claude Code:** đổi model bằng `/model`.
-- **Codex:** đổi model bằng `/model`, mức suy luận bằng `/model --reasoning=<mức>` (Low, Medium, High, Extra High). Max cho model thêm thời gian suy luận. Ultra chia việc cho subagent song song, không phải bậc suy luận cao hơn.
-- **Cursor:** Composer và Grok là model của Cursor, trừ vào hạn mức tuần. Model Claude là bên thứ ba: có từ gói Premium, ẩn mặc định. Auto dùng cho việc bậc Nhẹ và Chuẩn; việc bậc Sâu thì chọn model cụ thể.
-- **Antigravity:** Orchestrator ghép một model lập kế hoạch (mặc định Gemini Neon; chọn được Carbon hoặc Claude Opus) với một model thực thi (mặc định Gemini Hydrogen; chọn được Claude Sonnet). Đổi model bằng `/model`, mức suy luận bằng `/effort`. Gói Free và Plus chỉ có Hydrogen trong các model ở bảng.
+## Notes per tool
+- **Claude Code:** switch models with `/model`.
+- **Codex:** switch models with `/model`, reasoning effort with `/model --reasoning=<level>` (Low, Medium, High, Extra High). Max gives the model more time to think. Ultra splits work across parallel subagents; it is not a higher reasoning level.
+- **Cursor:** Composer and Grok are Cursor's own models and count against the weekly limit. Claude models are third-party: available from the Premium plan, hidden by default. Use Auto for Light and Standard work; pick a specific model for Deep work.
+- **Antigravity:** Orchestrator pairs a planning model (default Gemini Neon; Carbon or Claude Opus selectable) with an execution model (default Gemini Hydrogen; Claude Sonnet selectable). Switch models with `/model`, effort with `/effort`. Free and Plus plans have only Hydrogen among the models in the table.
 
-## Chuyển pha
-- **Claude Code:** lập plan ở plan mode, ghi plan ra file, mở session mới để triển khai.
-- **Codex:** `/plan`, rồi chọn "Yes, clear context and implement". `/review` dùng model của session, trừ khi đặt `review_model`.
-- **Cursor:** Plan Mode (Shift+Tab), bấm "Save to workspace" để lưu plan làm file bàn giao.
-- **Antigravity:** `/plan` tạo Implementation Plan để duyệt. Orchestrator tự chuyển giữa model lập kế hoạch và thực thi, nên plan → code không cần tách session.
+## Changing phase
+- **Claude Code:** plan in plan mode, write the plan to a file, open a new session to implement.
+- **Codex:** `/plan`, then choose "Yes, clear context and implement". `/review` uses the session model unless `review_model` is set.
+- **Cursor:** Plan Mode (Shift+Tab), press "Save to workspace" to keep the plan as a handoff file.
+- **Antigravity:** `/plan` creates an Implementation Plan for approval. Orchestrator switches between the planning and execution models by itself, so plan → code needs no new session.
 
-## Hệ thống agent nhiều tầng
-1. Bậc Nhẹ phân loại intent, chọn tool.
-2. Bậc Chuẩn xử lý task thông thường.
-3. Bậc Sâu xử lý suy luận, code phức tạp, review.
-4. Bậc Cao nhất chỉ cho trường hợp khó nhất.
+## Multi-tier agent systems
+1. Light tier classifies intent and picks tools.
+2. Standard tier handles ordinary tasks.
+3. Deep tier handles reasoning, complex code, review.
+4. Top tier only for the hardest cases.
 
-Agent có nhiều tool (ví dụ nhiều MCP server):
-- Định nghĩa mọi tool nằm trong prompt ở mọi lượt. Dùng tool search hoặc code mode để prompt của router gọn. Router là Haiku thì giữ prompt dưới vách giá (xem models.md).
-- Viết code điều phối nhiều tool là việc triển khai: bậc Chuẩn.
-- Code mode cần sandbox cách ly và khó duyệt từng thao tác ghi. Agent chỉ có vài tool thì không cần.
+Agents with many tools (for example many MCP servers):
+- Every tool definition is in the prompt on every turn. Use tool search or code mode to keep the router's prompt small. If the router is Haiku, keep the prompt under the price cliff (see models.md).
+- Writing code that orchestrates many tools is implementation work: Standard tier.
+- Code mode needs an isolated sandbox and makes each write hard to approve. An agent with a few tools does not need it.
 
-## Quản lý session và context
-Mỗi lượt gửi lại toàn bộ hội thoại: session càng dài, lượt càng tốn và model càng dễ xao nhãng.
+## Managing sessions and context
+Every turn sends the whole conversation again: the longer the session, the more each turn costs and the easier the model gets distracted.
 
-| Tình huống | Thao tác | Ghi chú |
+| Situation | Action | Notes |
 |---|---|---|
-| Cùng một việc, context còn dùng được | Tiếp tục | Dựng lại context thì tốn thời gian và token |
-| Model vừa đi sai hướng | Quay lui trước lần thử hỏng, prompt lại kèm điều vừa học | Không sửa chồng lên lần hỏng |
-| Giữa việc nhưng đầy log, khám phá đã cũ | Tóm tắt (compact) | Có mất mát; làm ở điểm nghỉ tự nhiên |
-| Việc mới, không liên quan | Chat mới | Ghi ra file plan, quyết định, việc còn lại trước |
-| Chuyển pha và đổi model | Chat mới, đọc file bàn giao | Không đổi model giữa session, trừ Orchestrator |
-| Bước sinh nhiều output trung gian, chỉ cần kết luận | Giao subagent | Có context và model riêng |
-| Dữ liệu lớn, chỉ cần con số | Viết script, chỉ in kết quả | Dữ liệu thô không đi qua context |
-| Chạy song song, hoặc thử hướng khác | Session song song hoặc fork | — |
-| Đã xong, kết quả nằm trong commit hay tài liệu | Xoá session | Xoá ngay nếu lỡ dán secret; giữ nếu là nơi duy nhất ghi một quyết định |
+| Same task, context still useful | Continue | Rebuilding context costs time and tokens |
+| The model just took a wrong turn | Rewind to before the failed attempt, prompt again with what you learned | Do not patch on top of the failure |
+| Mid-task but full of logs and stale exploration | Compact (summarise) | Lossy; do it at a natural break |
+| New, unrelated task | New chat | First write plan, decisions and remaining work to a file |
+| Changing phase and model | New chat that reads the handoff file | Do not switch models mid-session, except Orchestrator |
+| A step with lots of intermediate output where only the conclusion matters | Give it to a subagent | It has its own context and model |
+| Large data, only the numbers matter | Write a script, print only the result | Raw data stays out of the context |
+| Running in parallel, or trying another approach | Parallel session or fork | — |
+| Finished, the result is in a commit or document | Delete the session | Delete at once if a secret was pasted; keep it if it is the only record of a decision |
 
-| Thao tác | Claude Code | Codex | Cursor | Antigravity |
+| Action | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
-| Quay lui | `/rewind` hoặc Esc hai lần | Esc hai lần khi ô nhập trống | `/rewind` | `/rewind` (`/undo`) |
-| Tóm tắt | `/compact <chỉ dẫn>` | `/compact` | `/summarize` (`/compress`) | `/compact` |
-| Chat mới | `/clear` | `/new` hoặc `/clear` | `/clear` (`/new`) | `/clear` (`/new`) |
-| Rẽ nhánh | `/fork` | `/fork` | `/fork` | `/fork` (`/branch`) |
-| Mở lại session cũ | `/resume` | `/resume` | `/resume` | `/resume` (`/switch`) |
-| Định nghĩa subagent | `.claude/agents/` | `.codex/agents/` | `.cursor/agents/` | `.agents/agents/` |
+| Rewind | `/rewind` or Esc twice | Esc twice with an empty input | `/rewind` | `/rewind` (`/undo`) |
+| Compact | `/compact <instructions>` | `/compact` | `/summarize` (`/compress`) | `/compact` |
+| New chat | `/clear` | `/new` or `/clear` | `/clear` (`/new`) | `/clear` (`/new`) |
+| Fork | `/fork` | `/fork` | `/fork` | `/fork` (`/branch`) |
+| Reopen an old session | `/resume` | `/resume` | `/resume` | `/resume` (`/switch`) |
+| Subagent definitions | `.claude/agents/` | `.codex/agents/` | `.cursor/agents/` | `.agents/agents/` |
 
-- Lệnh trong bảng là của bản CLI; bản IDE hoặc app có thể thiếu, khi đó dùng thao tác tương ứng trên giao diện.
-- Chỉ Claude Code nhận chỉ dẫn giữ gì ngay trong lệnh tóm tắt. Công cụ khác: yêu cầu agent ghi quyết định và việc còn lại ra file trước.
-- Subagent: Claude Code và Cursor đặt `model` trong file định nghĩa; Codex đặt `model` và `model_reasoning_effort` trong TOML. Codex và Cursor bỏ trống thì dùng model của session cha.
-- Xoá session: Codex có `/delete` (vĩnh viễn) và `/archive`; công cụ khác xoá trên giao diện nếu có.
-- Claude Code: mỗi model có cache riêng, đổi model giữa session thì lượt kế đọc lại hội thoại không có cache; `/rewind` giữ được cache. Cache hết hạn sau quãng nghỉ (5 phút hoặc 1 giờ): chỉ cần vài kết luận từ session cũ thì mở session mới kèm ghi chú bàn giao sẽ rẻ hơn.
+- The commands are those of the CLI; an IDE or app may lack some, so use the matching action in its interface.
+- Only Claude Code takes "what to keep" instructions in the compact command. In other tools, have the agent write decisions and remaining work to a file first.
+- Subagents: Claude Code and Cursor set `model` in the definition file; Codex sets `model` and `model_reasoning_effort` in TOML. Codex and Cursor use the parent session's model when it is empty.
+- Deleting a session: Codex has `/delete` (permanent) and `/archive`; in other tools delete from the interface if possible.
+- Claude Code: each model has its own cache, so after switching models mid-session the next turn re-reads the conversation without cache; `/rewind` keeps the cache. The cache expires after a pause (5 minutes or 1 hour): if you only need a few conclusions from an old session, a new session with handoff notes is cheaper.
 
-## Riêng plugin token-rules
-Claude Code có checker: `node lib/audit.mjs --days 14`, `node lib/simulate.mjs` (chạy trong thư mục plugin). Mốc: `TOKEN_RULES_BUDGET`, `TOKEN_RULES_CTX_WARN`, `TOKEN_RULES_CTX_HARD`.
+## token-rules plugin only
+Claude Code has checkers: `node lib/audit.mjs --days 14`, `node lib/simulate.mjs` (run in the plugin directory). Thresholds: `TOKEN_RULES_BUDGET`, `TOKEN_RULES_CTX_WARN`, `TOKEN_RULES_CTX_HARD`.
 
-## Nguồn
-- Claude Code: https://code.claude.com/docs/en/prompt-caching và https://claude.com/blog/using-claude-code-session-management-and-1m-context
+## Sources
+- Claude Code: https://code.claude.com/docs/en/prompt-caching and https://claude.com/blog/using-claude-code-session-management-and-1m-context
 - Codex: https://developers.openai.com/codex/cli/slash-commands
 - Cursor: https://cursor.com/docs/cli/reference/slash-commands.md
 - Antigravity: https://www.antigravity.google/docs/cli/reference

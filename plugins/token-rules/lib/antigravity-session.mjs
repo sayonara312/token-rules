@@ -1,5 +1,5 @@
-// Trạng thái token-guard cho một hội thoại Antigravity. Ưu tiên database (đủ cả IDE, có tên công khai để tính tiền);
-// không đọc được (Node cũ, định dạng đổi) thì đọc transcript, chỉ có context.
+// token-guard state for one Antigravity conversation. The database is preferred (covers the IDE too and has the public
+// name needed for pricing); when it cannot be read (old Node, changed format) the transcript is read instead, giving context only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { antigravityCost, nameOfCall, readConversation, sqlite } from './antigravity.mjs';
@@ -10,7 +10,7 @@ import { antigravityLine } from './readers.mjs';
 const appDir = (transcriptPath) => path.resolve(transcriptPath, '../../../../..');
 const dbFile = (app, id) => path.join(app, 'conversations', `${id}.db`);
 
-// Hội thoại con do hội thoại này mở; tiền của chúng tính vào session, như subagent bên Claude Code.
+// Child conversations opened by this one; their cost counts toward the session, like subagents in Claude Code.
 function children(app, id) {
   try {
     return fs.readdirSync(path.join(app, 'brain', id, '.system_generated', 'subagents'))
@@ -23,7 +23,7 @@ function readDatabase(st, file, main) {
   const r = readConversation(file, f);
   if (!r) return false;
   st.files[file] = f;
-  // Mọi lượt đã tính của session, chung cho hội thoại chính và con: đọc lại bao nhiêu lần cũng chỉ cộng một.
+  // Every call already counted in the session, shared by the main and child conversations: however often it is re-read, it is added once.
   const seen = new Set(st.seen);
   if (main) f.main = true;
   Object.assign(f.names, r.names);
@@ -34,7 +34,7 @@ function readDatabase(st, file, main) {
     const cost = antigravityCost({ ...c, name });
     if (cost == null) f.unpriced = true;
     const model = name?.toLowerCase();
-    // Chỉ lượt của vòng agent chính cho biết context và được đếm cho R2; lượt khác chỉ cộng tiền.
+    // Only calls of the main agent loop tell the context and count toward R2; other calls only add cost.
     if (c.main) addCall(st, f, { key: c.key, cost, ctx: c.input + c.cacheRead, model });
     else if (cost != null) { f.cost += cost; f.priced = true; }
   }
@@ -47,7 +47,7 @@ export function track(st, id, transcriptPath) {
   const app = appDir(transcriptPath);
   const main = dbFile(app, id);
   if (!st.files[main]) {
-    // Chưa đọc được database: đếm từ transcript, nhớ số lượt đã đếm để bỏ ra khi database đọc được.
+    // Database not readable yet: count from the transcript, remembering how many calls were counted so they can be dropped once the database is readable.
     const before = st.mainCalls || 0;
     if (!sqlite() || !fs.existsSync(main)) {
       readNew(transcriptPath, st, antigravityLine, true);
@@ -58,7 +58,7 @@ export function track(st, id, transcriptPath) {
     st.fromTranscript = 0;
     delete st.files[transcriptPath];
   }
-  // Đã từng đọc database mà lần này không đọc được thì giữ số cũ.
+  // If the database was read before but cannot be read now, keep the old numbers.
   if (!readDatabase(st, main, true)) return;
   for (const child of children(app, id)) readDatabase(st, dbFile(app, child), false);
 }

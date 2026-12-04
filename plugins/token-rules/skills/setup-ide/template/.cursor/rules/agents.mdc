@@ -1,20 +1,20 @@
 ---
-description: Quy tắc phân tầng model, chia việc và báo cáo cho agent
+description: Rules for model tiers, delegation and reporting for agents
 alwaysApply: true
 ---
-Tuân theo toàn bộ quy tắc trong @AGENTS.md ở thư mục gốc.
+Follow all rules in @AGENTS.md at the root folder.
 
-Riêng cho Cursor:
-- Subagent nằm trong `.cursor/agents/`: code-finder, architect, implementer, reviewer.
-- Model theo bậc. Model số 1 nằm trong file agent; khi model báo hết quota/bị chặn, thử model cùng bậc trước rồi mới
-  hạ bậc, ghi ở đầu câu trả lời `→ Nên đổi sang [model kế tiếp]: lý do` và chờ người dùng đổi.
-  | Subagent | Thứ tự |
+Cursor only:
+- Subagents are in `.cursor/agents/`: code-finder, architect, implementer, reviewer.
+- Models by tier. The first model is in the agent file; when a model reports that its quota is used up or it is blocked, try another model of the same tier first and only then
+  move down a tier. Write `→ Please switch to [next model]: reason` at the start of your reply and wait for the user to switch.
+  | Subagent | Order |
   |---|---|
-  | code-finder (Nhẹ) | `composer-2.5[fast=false]` → `claude-haiku-5-5` |
-  | implementer (Chuẩn) | `claude-sonnet-5-5` → Grok |
-  | architect, reviewer (Sâu) | `claude-opus-5-5[effort=high]` |
-  | Bậc Sâu bế tắc (Cao nhất) | `claude-fable-5-2` — đắt, báo người dùng trước |
-  | Chat chính (Chuẩn) | Sonnet hoặc Grok → Auto |
-- Model Claude là bên thứ ba của Cursor (có từ gói Premium, ẩn mặc định); không có thì dùng Grok cho bậc Chuẩn.
-- Composer 2.5 nằm trong pool dùng chung của gói; bản Fast đắt gấp ~6 lần — luôn ghi `[fast=false]`.
-- Chạy nhiều agent song song: mỗi agent một worktree.
+  | code-finder (Light) | `composer-2.5[fast=false]` → `claude-haiku-5-5` |
+  | implementer (Standard) | `claude-sonnet-5-5` → Grok |
+  | architect, reviewer (Deep) | `claude-opus-5-5[effort=high]` |
+  | Deep tier is stuck (Top tier) | `claude-fable-5-2` — expensive, tell the user first |
+  | Main chat (Standard) | Sonnet or Grok → Auto |
+- Claude models are third-party in Cursor (available from the Premium plan, hidden by default); without them, use Grok for the Standard tier.
+- Composer 2.5 is in the plan's shared pool; the Fast version costs about 6x more — always write `[fast=false]`.
+- Running several agents in parallel: one worktree per agent.

@@ -1,17 +1,18 @@
-// Đếm token Antigravity. Số lấy từ database hội thoại; transcript là nguồn thứ hai để đối chiếu từng lượt.
-// Hội thoại đời cũ (conversations/*.pb đã mã hoá, log overview.txt) không ghi token ở đâu đọc được: chỉ đếm số lượng.
+// Counts Antigravity tokens. The numbers come from the conversation database; the transcript is a second source to cross-check each call.
+// Legacy conversations (encrypted conversations/*.pb, overview.txt logs) record tokens nowhere readable: only their number is counted.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { antigravityCost, nameOfCall, priced, readConversation, sqlite } from './antigravity.mjs';
 import { antigravityKey, classifyAntigravity } from './readers.mjs';
+import { t } from './i18n.mjs';
 import { addTo, readLines } from './usage-files.mjs';
 
 const APPS = ['antigravity', 'antigravity-cli', 'antigravity-ide'];
 const list = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
 const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 
-// Mỗi (app, hội thoại) một mục, gom mọi file liên quan.
+// One entry per (app, conversation), gathering every related file.
 function conversations(root) {
   return APPS.flatMap((app) => {
     const dir = path.join(root, app);
@@ -48,14 +49,14 @@ export function antigravityUsage({ root = process.env.GEMINI_HOME || path.join(o
     } catch (e) { res.unreadable.push({ file, reason: e.message }); return []; }
   };
 
-  // Đọc hết database trước: tên hiển thị của một mã model có thể chỉ ghi ở hội thoại khác.
+  // Read every database first: the display name of a model code may only be recorded in another conversation.
   const names = {};
   const dbs = new Map();
   for (const c of found) {
     if (!c.db) continue;
     res.files++;
     const r = readConversation(c.db);
-    if (!r) { res.unreadable.push({ file: c.db, reason: sqlite() ? 'không đọc được database' : 'cần Node 22.13 trở lên để đọc database' }); continue; }
+    if (!r) { res.unreadable.push({ file: c.db, reason: sqlite() ? t('agUsage.dbUnreadable') : t('agUsage.needNode') }); continue; }
     res.read++;
     Object.assign(names, r.names);
     dbs.set(c, r.calls);
@@ -63,7 +64,7 @@ export function antigravityUsage({ root = process.env.GEMINI_HOME || path.join(o
 
   const models = {};
   const forms = {};
-  const seen = new Set(); // app giữ bản chép hội thoại của IDE: mỗi lượt chỉ tính một lần
+  const seen = new Set(); // the app keeps a copy of the IDE's conversation: each call is counted once
   const check = {
     conversations: new Set(), withDatabase: new Set(), legacyNoTokens: new Set(), noUsage: new Set(),
     compared: new Set(), transcriptOnly: new Set(), databaseOnly: new Set(), mismatchedConversations: new Set(),
@@ -80,12 +81,12 @@ export function antigravityUsage({ root = process.env.GEMINI_HOME || path.join(o
       if (seen.has(call.key)) continue;
       seen.add(call.key);
       const name = nameOfCall(call, names);
-      addTo(models, label(name) ?? `(mã model ${call.model ?? '?'}, không có tên)`, call.input, call.cacheRead, call.output, antigravityCost({ ...call, name }));
+      addTo(models, label(name) ?? t('agUsage.unnamed', { model: call.model ?? '?' }), call.input, call.cacheRead, call.output, antigravityCost({ ...call, name }));
     }
 
     const log = c.transcript ?? c.overview;
     const rows = new Map();
-    const steps = new Map(); // step_index → các nội dung khác nhau từng mang số đó (usage, hoặc dạng dòng)
+    const steps = new Map(); // step_index → the different contents that carried that number (usage, or line form)
     for (const j of log ? readFile(log) : []) {
       const x = classifyAntigravity(j);
       steps.set(j.step_index, (steps.get(j.step_index) ?? new Set()).add(x.read ? antigravityKey(j) : x.form));
@@ -93,11 +94,11 @@ export function antigravityUsage({ root = process.env.GEMINI_HOME || path.join(o
       f[x.read ? 'read' : 'skipped']++;
       if (!x.read) { f.reason = x.reason; continue; }
       const key = antigravityKey(j);
-      rows.set(key, { ...rows.get(key), ...j }); // cùng một lượt ghi lại: giữ trường mà bản sau thiếu
+      rows.set(key, { ...rows.get(key), ...j }); // the same call written again: keep fields the later copy lacks
     }
 
     if (!calls) {
-      // Không có database: chỉ còn số trong transcript, không có gì để đối chiếu.
+      // No database: only the transcript numbers remain, nothing to cross-check against.
       if (rows.size) check.transcriptOnly.add(c.id);
       else if (c.encrypted || c.overview) check.legacyNoTokens.add(c.id);
       else check.noUsage.add(c.id);
@@ -131,7 +132,7 @@ export function antigravityUsage({ root = process.env.GEMINI_HOME || path.join(o
           drift[field][1] += b;
         }
       } else if (steps.get(j.step_index).size > 1) {
-        // Step bị ghi lại (làm lại lượt, quay lui): transcript giữ cả bản cũ, database không. Vẫn là token đã dùng.
+        // A step that was written again (turn redone, rewound): the transcript keeps the old copy, the database does not. The tokens were still used.
         check.rewritten++;
         const key = `${c.id}|${antigravityKey(j)}`;
         if (!seen.has(key)) { seen.add(key); addTo(models, label(j.model), input, cacheRead, output, null); }

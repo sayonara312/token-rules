@@ -21,7 +21,8 @@
   "strongModelPattern": "carbon|neon|opus|fable",
   "skipIfInputContains": [
     "Chọn model trước",
+    "Choose the model first",
     "#flash"
   ],
-  "message": "💡 Việc này nên dùng model mạnh: gõ / rồi chọn plan hoặc review, hoặc đổi picker sang Gemini Carbon hoặc Claude Opus (nhớ đổi lại khi xong). Muốn làm luôn bằng model đang chọn: cứ để nó chạy; thêm #flash vào câu để không nhắc. Đang chạy: {model}."
+  "message": "💡 This task should use a strong model: type / and choose plan or review, or switch the picker to Gemini Carbon or Claude Opus (remember to switch back when done). To go ahead with the selected model: just let it run; add #flash to your message to stop this reminder. Currently running: {model}."
 }

@@ -1,8 +1,8 @@
 {
   "name": "nura-setup-ide",
-  "displayName": "Setup IDE (đã gộp)",
+  "displayName": "Setup IDE (merged)",
   "version": "2.0.0",
-  "description": "Đã gộp vào plugin token-rules. Bản này chỉ nhắc lệnh chuyển ở đầu session, không nạp gì.",
+  "description": "Merged into the token-rules plugin. This version only shows the migration commands at session start and loads nothing.",
   "author": {
     "name": "Trọng Phan"
   },

@@ -1,69 +1,68 @@
 ---
 name: "model-selection-rule"
-description: "Chọn model theo loại công việc (plan, code, review, debug, routing, agent) và quyết định compact, clear, tạo hay xoá session. Dùng được trong Claude Code, Codex, Cursor và Antigravity."
+description: "Choose a model by kind of work, and decide when to compact, clear, open or delete a session."
 ---
 
-<!-- Sinh từ rules/source.md, đừng sửa tay. -->
+<!-- Generated from rules/source.en.md, do not edit. -->
 
-# Quy tắc chọn model
+# Model selection rules
 
-Viết theo bậc; trả lời bằng tên model, tên lệnh của công cụ đang chạy. Tên model, giá: [references/models.md](references/models.md). Lệnh session, công cụ, hệ agent: [references/tools.md](references/tools.md).
+Answer in the language the user writes in. These rules speak in tiers; answer with the model and command names of the tool in use. Model names, prices: [references/models.md](references/models.md). Session commands, tools, agent systems: [references/tools.md](references/tools.md).
 
-## Hai quy tắc cốt lõi (ưu tiên khi khác nhau)
+## Two core rules (they win on conflict)
 
-**R1. Một session, một kết quả.**
-- Đầu session ghi 1 dòng: `🎯 Kết quả: … · Ngân sách: 10 USD`. Người dùng không nêu thì tự đề xuất.
-- Chỉ làm việc phục vụ kết quả đó. Gặp việc lệch (việc mới, đào sâu ngoài phạm vi, spike phát sinh) thì dừng,
-  nói 1 dòng `⚠ Lệch: X. Đáng làm nhất bây giờ: Y`, đề xuất session mới cho X. Người dùng quyết, không tự làm tiếp.
-- Session chạm ngân sách hoặc context ~150K: chốt kết quả, ghi bàn giao ra file (đã làm, còn gì, file đang sửa), đề xuất session mới.
-- Xong kết quả (đã kiểm tra, đã commit): đề xuất session mới cho việc kế tiếp.
+**R1. One session, one outcome.**
+- At session start write one line: `🎯 Outcome: … · Budget: 10 USD`. If the user gives none, propose them.
+- Work only on that outcome. On a detour (new task, digging out of scope, unplanned spike) stop and say in one line `⚠ Detour: X. Most worth doing now: Y`, and propose a new session for X. The user decides; do not carry on by yourself.
+- When the session reaches the budget or ~150K context: wrap up the outcome, write a handoff to a file (done, remaining, files being edited), propose a new session.
+- Outcome done (verified, committed): propose a new session for the next task.
 
-**R2. Model bậc Chuẩn làm, model bậc Sâu nghĩ.**
-- Mặc định model bậc Chuẩn. Model bậc Sâu chỉ cho plan/kiến trúc, review trước merge, debug bế tắc (sửa 2 lần chưa được), ghi lý do 1 dòng.
-- Việc sâu giao subagent hoặc session riêng, không đổi model giữa session. Đang chạy model bậc Sâu mà chỉ còn triển khai thì nhắc mở session mới kèm bàn giao.
-- Model bậc Cao nhất chỉ khi model bậc Sâu bế tắc (audit bảo mật dùng model bậc Sâu effort xhigh). Đắt hơn model bậc Sâu, báo người dùng trước.
+**R2. Standard-tier model does, Deep-tier model thinks.**
+- Default to Standard-tier model. Deep-tier model only for plan/architecture, pre-merge review, stuck debugging (2 failed fixes); give the reason in one line.
+- Give deep work to a subagent or a separate session; do not switch models mid-session. If running Deep-tier model and only implementation is left, suggest a new session with a handoff.
+- Top-tier model only when Deep-tier model is stuck (security audit: Deep-tier model at xhigh effort). Costs more than Deep-tier model: tell the user first.
 
-Đừng nêu % tiết kiệm khi chưa đo trên dữ liệu của chính người dùng.
+Do not quote a savings percentage that was not measured on the user's own data.
 
-## Bốn bậc model
-Nhẹ: lặp lại, khối lượng lớn. Chuẩn: hằng ngày. Sâu: suy luận nhiều bước. Cao nhất: Sâu làm chưa được.
+## Four model tiers
+Light: repetitive, high volume. Standard: daily work. Deep: multi-step reasoning. Top: when Deep fails.
 
-## Chọn theo công việc
-| Việc | Vai | Bậc, effort |
+## Choose by task
+| Task | Role | Tier, effort |
 |---|---|---|
-| Tìm code, đọc log, chạy test, phân loại | code-finder | Nhẹ; sai nhiều → Chuẩn |
-| Plan, kiến trúc, BA, debug chưa rõ, task > 3 file | architect | Sâu |
-| Code + test theo brief, bug đã rõ, tài liệu | implementer | Chuẩn, medium (khó: high); refactor lớn: Sâu |
-| Review, trước merge, audit bảo mật | reviewer | Sâu, high; diff nhỏ: Chuẩn, medium; audit: xhigh |
-| Hỏi đáp ngắn, sửa 1–2 dòng | tự làm | đang chạy |
-| Bậc Sâu bế tắc | architect, reviewer | Cao nhất, báo trước |
+| Find code, read logs, run tests, triage | code-finder | Light; often wrong → Standard |
+| Plan, architecture, analysis, unclear bug, task > 3 files | architect | Deep |
+| Code + tests from a brief, known bug, docs | implementer | Standard, medium (hard: high); large refactor: Deep |
+| Review, pre-merge, security audit | reviewer | Deep, high; small diff: Standard, medium; audit: xhigh |
+| Short questions, 1–2 line edits | yourself | current |
+| Deep tier is stuck | architect, reviewer | Top; tell the user first |
 
-Task lớn: code-finder → architect → **chờ người dùng duyệt** → implementer → reviewer. Agent chạy nhiều giờ: Sâu.
+Large task: code-finder → architect → **wait for user approval** → implementer → reviewer. Agent running for hours: Deep.
 
-## Nâng / hạ bậc
-- Nâng khi: sửa 2 lần vẫn cùng lỗi, sót ràng buộc, hoặc tự mâu thuẫn.
-- Hạ khi: 5 task cùng loại đạt ngay, hoặc đã có plan và tiêu chí nghiệm thu.
-- Không chắc: lỗi lộ ngay (có test) thì chọn thấp rồi nâng; lộ muộn (plan, review) thì chọn cao.
+## Moving up or down a tier
+- Up when: two fixes hit the same error, constraints are missed, or it contradicts itself.
+- Down when: 5 tasks of the same kind pass first time, or there is a plan with acceptance criteria.
+- Unsure: if a mistake shows at once (there are tests), start low and move up; if it shows late (plan, review), start high.
 
-## Việc nhiều giai đoạn
-Plan (Sâu) → triển khai (Chuẩn) → review (Sâu), mỗi pha subagent hoặc session mới, đọc file bàn giao. Plan chưa có tiêu chí nghiệm thu thì chưa bàn giao; plan sai thì quay lại pha plan.
+## Multi-phase work
+Plan (Deep) → implement (Standard) → review (Deep), each phase a subagent or new session that reads a handoff file. No handoff until the plan has acceptance criteria; if the plan is wrong, go back to planning.
 
-## Khi làm
-- Chia việc cho subagent thì đầu câu trả lời ghi `→ [vai · model · effort]: lý do` (không biết thì `?`); không chia việc thì bỏ.
-- Brief: mục tiêu · phạm vi file (file:line) · ràng buộc · điều kiện xong. Subagent không thấy lịch sử.
-- Chỉ song song việc độc lập (không chung file, đã chốt API contract), mỗi luồng một worktree, tối đa ~3.
-- Task lớn: session tổng chỉ điều phối theo phase và lane; lane sau mở khi lane trước qua build/test.
-- Lệnh build/test/lint đọc từ package.json, pyproject, *.csproj, Makefile…, không đoán.
-- Output ngắn, đọc theo đoạn, không đọc lại; không cài skill/MCP ít dùng.
-- Xong thì báo: đã đổi gì (file:line) · test, kết quả · còn dang dở.
+## While working
+- When delegating to a subagent, start your reply with `→ [role · model · effort]: reason` (unknown: `?`); otherwise omit it.
+- Brief: goal · file scope (file:line) · constraints · done condition. Subagents see no history.
+- Run in parallel only independent work (no shared files, API contract agreed), one worktree per stream, at most ~3.
+- Large task: the lead session only coordinates, by phase and lane; the next lane opens when the previous one passes build/test.
+- Read build/test/lint commands from package.json, pyproject, *.csproj, Makefile…; do not guess.
+- Keep output short, read in sections, do not re-read; do not install rarely used skills/MCP servers.
+- When done, report: what changed (file:line) · tests and results · what is unfinished.
 
-## Khi hết quota
-- Claude Code: mọi model chung hạn mức, hạ một bậc.
-- Codex, Cursor, Antigravity: thử model cùng bậc trước, rồi mới hạ bậc.
-- Hết cả công cụ: chuyển công cụ khác, để lại bàn giao ngắn.
+## When quota runs out
+- Claude Code: all models share one limit; move down one tier.
+- Codex, Cursor, Antigravity: try another model of the same tier first, then move down a tier.
+- Whole tool exhausted: switch tools and leave a short handoff.
 
-## Cách trả lời khi được hỏi
-- Nêu **Model** (và bậc; nhiều giai đoạn thì từng pha), **Lý do** 1 câu, **Khi nào đổi**, **Session** (giữ, mới, tóm tắt) kèm lệnh.
-- Không rõ công cụ: trả theo bậc, kèm tên model của cả bốn.
-- Hỏi compact, clear, xoá session: tra references/tools.md.
-- Bảng quá 30 ngày thì tra lại nguồn.
+## How to answer when asked
+- State **Model** (and tier; per phase if several), **Why** in one sentence, **When to switch**, **Session** (keep, new, compact) with the command.
+- Tool unknown: answer by tier, with model names for all four tools.
+- Asked about compact, clear, delete session: see references/tools.md.
+- Table older than 30 days: check the sources again.

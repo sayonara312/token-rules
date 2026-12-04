@@ -1,8 +1,9 @@
 ---
-description: Lên kế hoạch và chia việc trước khi code (dùng model mạnh nhất)
+description: Plan and split the work before coding (use the strongest model)
 ---
-1. Đọc yêu cầu của người dùng và các file liên quan (chỉ đọc phần cần thiết).
-2. Đề xuất hướng làm, nêu rủi ro chính và lựa chọn kiến trúc.
-3. Chia thành các task nhỏ. Mỗi task ghi: mục tiêu, phạm vi file, ràng buộc, điều kiện xong.
-4. Đánh dấu task nào chạy song song được (không chung file, không phụ thuộc nhau).
-5. Dừng lại, chờ người dùng duyệt plan.
+1. Read the user's request and the related files (only the parts you need).
+2. Propose an approach, state the main risks and the architecture choices.
+3. Split into small tasks. For each task write: goal, file scope, constraints, done condition.
+4. Mark which tasks can run in parallel (no shared files, no dependency on each other).
+5. Stop and wait for the user to approve the plan.
+Answer in the language the user writes in.

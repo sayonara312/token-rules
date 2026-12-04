@@ -1,7 +1,7 @@
 {
   "name": "token-rules",
-  "version": "2.0.1",
-  "description": "R1 một session một kết quả, R2 model rẻ để làm: nạp luật đầu session, skill chọn model",
+  "version": "2.1.0",
+  "description": "token-rules by Nura. R1 one session, one outcome; R2 a cheap model does, a strong model thinks: loads the rules at session start, adds a model-selection skill",
   "skills": "./skills/",
   "hooks": "./hooks/cursor-hooks.json"
 }

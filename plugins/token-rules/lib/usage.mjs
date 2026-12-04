@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Đếm token từ log Codex và Antigravity trên máy. Chỉ đọc, chỉ in ra máy bạn.
-// Codex đọc rollout; Antigravity đọc database hội thoại (cần Node 22.13+) và đối chiếu với transcript.
-// Chạy: node usage.mjs --tool codex|antigravity [--root DIR] [--days N] [--json]
-// Tiền chỉ tính cho model có giá công khai; không đoán giá và không đoán token.
+// Counts tokens from the Codex and Antigravity logs on this machine. Read-only, prints only to your machine.
+// Codex reads the rollout; Antigravity reads the conversation database (needs Node 22.13+) and cross-checks it against the transcript.
+// Run: node usage.mjs --tool codex|antigravity [--root DIR] [--days N] [--json]
+// Cost is only computed for models with a public price; prices and tokens are never guessed.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { antigravityUsage } from './antigravity-usage.mjs';
 import { codexCost } from './codex.mjs';
+import { t } from './i18n.mjs';
 import { addTo, readLines, walk } from './usage-files.mjs';
 import { MODEL_WARNINGS, isUnknown } from './models.mjs';
 
@@ -29,8 +30,8 @@ function scan(files, since, each) {
   return res;
 }
 
-// Đi theo bộ đếm luỹ kế do chính Codex ghi: mỗi bước phải tăng đúng bằng usage của lượt đó.
-// inherited: bộ đếm đã có sẵn khi thread bắt đầu (fork, tiếp nối). reset: bộ đếm tụt lại. gap: phần không giải thích được.
+// Follows the cumulative counter Codex writes itself: each step must grow by exactly that call's usage.
+// inherited: counter already present when the thread started (fork, continuation). reset: counter dropped back. gap: the part that cannot be explained.
 export function walkCounter(steps) {
   const r = { inherited: 0, reset: 0, gap: 0 };
   let prev = null;
@@ -45,7 +46,7 @@ export function walkCounter(steps) {
 export function codexUsage({ root = process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), since = 0 } = {}) {
   const files = ['sessions', 'archived_sessions'].flatMap((d) => walk(path.join(root, d)))
     .filter((f) => /rollout-.*\.jsonl(\.zst)?$/.test(f)).sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
-  const threads = new Map(); // một thread có thể trải trên nhiều file
+  const threads = new Map(); // one thread can span several files
   const res = scan(files, since, (file, rows) => {
     const id = /([0-9a-f]{8}-[0-9a-f-]{27})(?:_[0-9a-f-]{36})?\.jsonl/.exec(file)?.[1] ?? file;
     const t = threads.get(id) ?? { records: new Map(), counts: new Map() };
@@ -63,7 +64,7 @@ export function codexUsage({ root = process.env.CODEX_HOME || path.join(os.homed
   });
   const models = {};
   const check = { threads: 0, noUsage: 0, fromRecords: 0, fromCounts: 0, matched: 0, explained: 0, unexplained: 0, differFromTokenCount: 0, mismatched: [] };
-  const seen = new Set(); // thread fork có thể chép lại record của thread cha
+  const seen = new Set(); // a forked thread may copy records of its parent thread
   const steps = (calls) => [...calls.values()].map((c) => [c.u.total_tokens || 0, c.counter]);
   const sumOf = (calls) => [...calls.values()].reduce((a, c) => a + (c.u.total_tokens || 0), 0);
   for (const [id, t] of threads) {
@@ -89,26 +90,26 @@ export function codexUsage({ root = process.env.CODEX_HOME || path.join(os.homed
 
 export function report(r) {
   const n = (x) => x.toLocaleString('en-US');
-  const L = [`# Token ${r.tool}`, '', `${r.files} file, đọc được ${r.read}${r.badLines ? `, ${r.badLines} dòng hỏng` : ''}`, ''];
-  L.push('| Model | Lượt | Input (không cache) | Đọc cache | Output | $ quy đổi |', '|---|---|---|---|---|---|');
+  const L = [`# Token ${r.tool}`, '', t('usage.files', { files: r.files, read: r.read, bad: r.badLines ? t('usage.badLines', { n: r.badLines }) : '' }), ''];
+  L.push(t('usage.modelHead'), '|---|---|---|---|---|---|');
   for (const [name, m] of Object.entries(r.models).sort((a, b) => b[1].input - a[1].input)) {
-    L.push(`| ${name} | ${n(m.calls)} | ${n(m.input)} | ${n(m.cacheRead)} | ${n(m.output)} | ${m.cost == null ? 'không có giá' : `$${m.cost.toFixed(2)}`} |`);
+    L.push(`| ${name} | ${n(m.calls)} | ${n(m.input)} | ${n(m.cacheRead)} | ${n(m.output)} | ${m.cost == null ? t('usage.noPrice') : `$${m.cost.toFixed(2)}`} |`);
   }
   const unknown = Object.keys(r.models).filter((m) => isUnknown(r.tool, m));
-  if (unknown.length) L.push('', `Model chưa biết (không đoán bậc, không đoán giá): ${unknown.join(', ')}`);
-  for (const w of MODEL_WARNINGS) L.push(`Khai model bị bỏ qua: ${w}`);
+  if (unknown.length) L.push('', t('common.unknownModels', { list: unknown.join(', ') }));
+  for (const w of MODEL_WARNINGS) L.push(t('common.modelOverrideIgnored', { warning: w }));
   const { mismatched, note, forms, drift, ...counts } = r.check;
-  L.push('', `Kiểm tra: ${Object.entries(counts).map(([key, v]) => `${key}=${v}`).join(', ')}`);
-  if (drift) L.push(`Lệch database so với transcript trên các lượt cả hai cùng ghi: ${Object.entries(drift).map(([key, v]) => `${key} ${v}`).join(', ')}`);
+  L.push('', t('usage.check', { list: Object.entries(counts).map(([key, v]) => `${key}=${v}`).join(', ') }));
+  if (drift) L.push(t('usage.drift', { list: Object.entries(drift).map(([key, v]) => `${key} ${v}`).join(', ') }));
   if (forms) {
-    L.push('', '| Dạng dòng (nguồn/loại) | Đọc | Bỏ qua | Lý do bỏ qua |', '|---|---|---|---|');
+    L.push('', t('usage.formsHead'), '|---|---|---|---|');
     for (const [form, x] of Object.entries(forms).sort()) L.push(`| ${form} | ${n(x.read)} | ${n(x.skipped)} | ${x.reason ?? ''} |`);
   }
   if (note) L.push(note);
   for (const m of mismatched ?? []) {
-    L.push(`- thread …${m.thread}: cộng được ${n(m.parsed)}, bộ đếm Codex cao nhất ${n(m.codex)} (kế thừa ${n(m.inherited)}, reset ${n(m.reset)}, chưa giải thích ${n(m.gap)})`);
+    L.push(t('usage.mismatch', { thread: m.thread, parsed: n(m.parsed), codex: n(m.codex), inherited: n(m.inherited), reset: n(m.reset), gap: n(m.gap) }));
   }
-  for (const u of r.unreadable) L.push(`- không đọc được ${u.file}: ${u.reason}`);
+  for (const u of r.unreadable) L.push(t('usage.unreadable', { file: u.file, reason: u.reason }));
   return L.join('\n');
 }
 
@@ -116,7 +117,7 @@ function main() {
   const a = process.argv.slice(2);
   const arg = (name) => { const i = a.indexOf(name); return i >= 0 ? a[i + 1] : undefined; };
   const run = { codex: codexUsage, antigravity: antigravityUsage }[arg('--tool')];
-  if (!run) { console.error('Dùng: node usage.mjs --tool codex|antigravity [--root DIR] [--days N] [--json]'); process.exitCode = 1; return; }
+  if (!run) { console.error(t('usage.usage')); process.exitCode = 1; return; }
   const days = arg('--days');
   const r = run({ root: arg('--root'), since: days ? Date.now() - Number(days) * 864e5 : 0 });
   console.log(a.includes('--json') ? JSON.stringify(r, null, 1) : report(r));

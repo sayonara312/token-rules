@@ -1,139 +1,140 @@
-# SetupIDE — bộ file mẫu chia model & session cho AI coding
+# SetupIDE — template files for model and session splitting in AI coding
 
-Chia việc theo bậc model để tiết kiệm token: **Sâu** (plan, kiến trúc, review), **Chuẩn** (code + test theo brief),
-**Nhẹ** (tìm code, đọc log, chạy test), và **Cao nhất** chỉ khi bậc Sâu bế tắc.
+Delegate work by model tier to save tokens: **Deep** (plan, architecture, review), **Standard** (code + tests from a brief),
+**Light** (find code, read logs, run tests), and **Top** only when the Deep tier is stuck.
 
-**Claude Code không cần chép gì từ bộ mẫu**: plugin token-rules đã lo luật đầu session, 4 subagent `token-rules:<vai>`
-và hook. Bộ mẫu dành cho **OpenAI Codex, Cursor, GitHub Copilot, Windsurf, Gemini CLI, Google Antigravity**.
-Model của từng bậc nằm trong [AGENTS.md](AGENTS.md), sinh từ `models.json` của plugin.
+**Claude Code does not need to copy anything from this template set**: the token-rules plugin already provides the
+session-start rules, the 4 subagents `token-rules:<role>` and the hooks. The template set is for **OpenAI Codex, Cursor,
+GitHub Copilot, Windsurf, Gemini CLI, Google Antigravity**.
+The model for each tier is listed in [AGENTS.md](AGENTS.md), generated from the plugin's `models.json`.
 
-## Tự chọn model hoạt động thế nào
+## How automatic model selection works
 
-AGENTS.md có **bảng định tuyến**: với mỗi yêu cầu, agent chính tự phân loại rồi giao cho subagent đúng bậc:
+AGENTS.md has a **routing table**: for every request, the main agent classifies it and gives it to a subagent of the right tier:
 
-| Loại việc | Subagent | Bậc |
+| Task | Subagent | Tier |
 |---|---|---|
-| Tìm code, đọc log, chạy test | `code-finder` | Nhẹ |
-| Plan, kiến trúc, phân tích BA, debug chưa rõ nguyên nhân | `architect` | Sâu |
-| Code theo brief, viết tài liệu | `implementer` | Chuẩn (refactor lớn → Sâu) |
-| Review trước merge | `reviewer` | Sâu (diff nhỏ → Chuẩn) |
-| Hỏi nhanh, sửa 1–2 dòng | tự làm | model chat chính |
+| Find code, read logs, run tests | `code-finder` | Light |
+| Plan, architecture, business analysis, debugging with unclear cause | `architect` | Deep |
+| Code from a brief, write docs | `implementer` | Standard (large refactor → Deep) |
+| Review before merge | `reviewer` | Deep (small diff → Standard) |
+| Quick questions, 1–2 line edits | does it itself | main chat model |
 
-- **Tự động thật** (subagent có model riêng): Claude Code, Codex, Cursor, Copilot, Gemini CLI.
-  Model trên giao diện **không đổi** — đó là model chat chính; subagent chạy ngầm bằng model của nó.
-- **Bán tự động**: Windsurf không gắn model theo agent → agent sẽ ghi `→ Nên đổi sang [bậc]` và bạn đổi ở dropdown.
-- **Antigravity**: subagent chỉ nhận `inherit` / `flash` / `pro`, không chọn đích danh model. Log 06/11/2026: `pro` thực tế ra `gemini-3.8-flash-tiered`, nên `architect`/`reviewer` dùng `inherit` + chọn model bậc Sâu ở picker. Subagent chạy được cả ở bản IDE. Ghi đích danh tên model vào `model:` thì Antigravity lặng lẽ bỏ qua cả subagent đó — đã thử 06/11/2026.
-- **Chat chính nên đặt**: model bậc Chuẩn (hoặc Auto nếu công cụ có).
+- **Fully automatic** (each subagent has its own model): Claude Code, Codex, Cursor, Copilot, Gemini CLI.
+  The model shown in the UI **does not change**. That is the main chat model; subagents run in the background on their own models.
+- **Semi-automatic**: Windsurf cannot set a model per agent → the agent writes `→ Please switch to [tier]` and you switch in the dropdown.
+- **Antigravity**: a subagent only accepts `inherit` / `flash` / `pro`; you cannot name a specific model. Log from 2026-11-06: `pro` actually resolved to `gemini-3.8-flash-tiered`, so `architect`/`reviewer` use `inherit` + you pick a Deep-tier model in the picker. Subagents also run in the IDE version. If you write a specific model name in `model:`, Antigravity silently ignores that whole subagent (tested 2026-11-06).
+- **Recommended main chat model**: a Standard-tier model (or Auto if the tool has it).
 
-## Cấu trúc
+## Structure
 
 ```
-AGENTS.md                      ← QUY TẮC GỐC, dùng chung, model ghi theo bậc.
+AGENTS.md                      ← BASE RULES, shared, models listed by tier.
 
-CLAUDE.md                      ← Claude Code: import @AGENTS.md (phần còn lại do plugin lo)
+CLAUDE.md                      ← Claude Code: imports @AGENTS.md (the plugin handles the rest)
 
-.codex/config.toml             ← Codex: model session chính, tối đa 3 subagent
-.codex/agents/*.toml           ←   4 subagent, mỗi cái model + reasoning effort + sandbox riêng
+.codex/config.toml             ← Codex: main session model, at most 3 subagents
+.codex/agents/*.toml           ←   4 subagents, each with its own model + reasoning effort + sandbox
 
-.cursor/rules/agents.mdc       ← Cursor: alwaysApply, trỏ về AGENTS.md
-.cursor/agents/*.md            ←   4 subagent có trường model
+.cursor/rules/agents.mdc       ← Cursor: alwaysApply, points to AGENTS.md
+.cursor/agents/*.md            ←   4 subagents with a model field
 
-.github/copilot-instructions.md← Copilot: trỏ về AGENTS.md
-.github/agents/*.agent.md      ←   4 custom agent có trường model
+.github/copilot-instructions.md← Copilot: points to AGENTS.md
+.github/agents/*.agent.md      ←   4 custom agents with a model field
 
-.windsurf/rules/agents.md      ← Windsurf: rule always_on
+.windsurf/rules/agents.md      ← Windsurf: always_on rule
 .windsurf/workflows/*.md       ←   /plan · /implement · /review
 
-.gemini/settings.json          ← Gemini CLI: đọc AGENTS.md làm context
-.gemini/agents/*.md            ←   4 subagent (implementer dùng model của session)
+.gemini/settings.json          ← Gemini CLI: reads AGENTS.md as context
+.gemini/agents/*.md            ←   4 subagents (implementer uses the session model)
 
-.agents/rules/agents.md        ← Antigravity: quy tắc chung + model theo bậc (file sinh)
+.agents/rules/agents.md        ← Antigravity: shared rules + models by tier (generated file)
 .agents/workflows/*.md         ←   /plan · /implement · /review
-.agents/hooks/model-log.mjs    ←   hook PostInvocation ghi modelName thật ra log (cài ở cấp user, xem SETUP-PROMPTS mục 3)
-.agents/hooks/strong-model-hint.* ← hook PreInvocation: câu có dấu hiệu plan/kiến trúc/review mà model dưới bậc Sâu → nhắc đổi
+.agents/hooks/model-log.mjs    ←   PostInvocation hook that logs the real modelName (installed at user level, see SETUP-PROMPTS section 3)
+.agents/hooks/strong-model-hint.* ← PreInvocation hook: the request looks like plan/architecture/review but the model is below the Deep tier → remind to switch
 ```
 
-## Cách dùng
+## How to use
 
-> **Nhanh nhất:** mở dự án trong IDE, dán prompt mục 1 trong [SETUP-PROMPTS.md](SETUP-PROMPTS.md) vào chat — agent tự copy và chỉnh file.
-> Prompt đó **chạy lại được mỗi lần** bộ mẫu hoặc lệnh build/test của dự án đổi: chỉ cập nhật phần khác, không nhân đôi.
-> Setup xong → mở session/chat mới → chạy prompt kiểm tra ở mục 4.
+> **Fastest way:** open the project in your IDE and paste the section 1 prompt from [SETUP-PROMPTS.md](SETUP-PROMPTS.md) into the chat. The agent copies and adjusts the files itself.
+> You can **run that prompt again every time** the template set or the project's build/test commands change: it only updates what differs and does not duplicate content.
+> After setup → open a new session/chat → run the check prompt in section 4.
 
-Làm tay:
+Manual setup:
 
-1. Copy `AGENTS.md` + thư mục của công cụ bạn dùng vào **gốc repo** dự án (Claude Code: chỉ cần plugin).
-2. Đổi tên model cho đúng với tài khoản của bạn (xem bảng dưới).
-3. Chạy thử: gọi một subagent và kiểm tra nó chạy đúng model.
+1. Copy `AGENTS.md` + the folders of the tools you use into the project's **repo root** (Claude Code: only the plugin is needed).
+2. Change the model names to match your account (see the table below).
+3. Try it: call a subagent and check that it runs on the right model.
 
-Dùng nhiều công cụ cùng lúc thì copy hết — các file không đụng nhau.
+If you use several tools, copy everything. The files do not conflict.
 
-## Hỗ trợ của từng công cụ
+## Support by tool
 
-| Công cụ | Đọc AGENTS.md | Subagent gắn model | Chạy song song | Cần làm sau khi copy |
+| Tool | Reads AGENTS.md | Subagents with own model | Parallel runs | To do after copying |
 |---------|:---:|:---:|:---:|----------|
-| Claude Code | qua `@AGENTS.md` | ✅ (plugin) | ✅ session / worktree | Cài plugin, mở session mới, chạy `/token-rules:doctor` |
-| Codex | ✅ tự đọc | ✅ file `.toml` | ✅ subagent | Kiểm tra tên model bằng `/model` |
-| Cursor | ✅ | ✅ (có bug) | ✅ worktree | Kiểm tra ID model trong Settings > Models |
-| Copilot | ✅ | ✅ | agent cloud | Sửa `model:` theo tên trong model picker |
-| Windsurf | ✅ tự đọc | ❌ chọn ở dropdown | hạn chế | Đổi model thủ công theo tầng |
-| Gemini CLI | qua settings | ✅ | ✅ subagent | Có thể cần bật subagent (xem lưu ý) |
-| Antigravity | qua rules | ✅ `flash`; `inherit` + picker cho bậc Sâu | ✅ | Rule đã có `trigger: always_on`; kiểm tra trong Customizations |
+| Claude Code | via `@AGENTS.md` | ✅ (plugin) | ✅ session / worktree | Install the plugin, open a new session, run `/token-rules:doctor` |
+| Codex | ✅ automatically | ✅ `.toml` files | ✅ subagents | Check model names with `/model` |
+| Cursor | ✅ | ✅ (has a bug) | ✅ worktree | Check model IDs in Settings > Models |
+| Copilot | ✅ | ✅ | cloud agents | Edit `model:` to match the names in the model picker |
+| Windsurf | ✅ automatically | ❌ pick in the dropdown | limited | Switch models by hand according to the tier |
+| Gemini CLI | via settings | ✅ | ✅ subagents | You may need to enable subagents (see notes) |
+| Antigravity | via rules | ✅ `flash`; `inherit` + picker for the Deep tier | ✅ | The rule already has `trigger: always_on`; check it in Customizations |
 
-## Lưu ý từng công cụ
+## Notes by tool
 
 **Claude Code**
-- Cấu hình do plugin token-rules lo: bật chia việc (`routing`), hiện model thật (`showModel`), nhắc tự làm (`nudge`) trong
-  `/plugin configure token-rules@token-rules`, `~/.token-rules/config.json` hoặc `.claude/token-rules.json`.
-- Thứ tự chọn model của subagent: tham số `model` khi gọi → `model:` trong frontmatter → `CLAUDE_CODE_SUBAGENT_MODEL`
-  (chỉ là mặc định). Ép mọi subagent về một model: đặt thêm `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
-- Effort: `CLAUDE_CODE_EFFORT_LEVEL` đè `effort:` của subagent.
-- Subagent trong `.claude/agents/` của dự án đè subagent cùng tên của plugin.
+- The token-rules plugin handles the configuration: turn on delegation (`routing`), real model display (`showModel`) and the do-it-yourself reminder (`nudge`) in
+  `/plugin configure token-rules@token-rules`, `~/.token-rules/config.json` or `.claude/token-rules.json`.
+- Order used to pick a subagent's model: the `model` parameter of the call → `model:` in the frontmatter → `CLAUDE_CODE_SUBAGENT_MODEL`
+  (only a default). To force every subagent onto one model, also set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
+- Effort: `CLAUDE_CODE_EFFORT_LEVEL` overrides a subagent's `effort:`.
+- Subagents in the project's `.claude/agents/` override plugin subagents with the same name.
 
 **Codex**
-- Subagent tự được nhận từ `.codex/agents/`. Thiếu `model` thì dùng model của session cha.
-- Một số key (`model_provider`, `profile`, `notify`) chỉ đặt được ở `~/.codex/config.toml`, không đặt trong project.
-- Subagent tốn token hơn chạy một agent — chỉ dùng cho việc tách được.
+- Subagents are picked up automatically from `.codex/agents/`. Without `model`, a subagent uses the parent session's model.
+- Some keys (`model_provider`, `profile`, `notify`) can only be set in `~/.codex/config.toml`, not in the project.
+- Subagents use more tokens than a single agent. Use them only for work that can be separated.
 
 **Cursor**
-- Đã có bug được xác nhận: đôi khi bỏ qua `model` và dùng model của agent cha. Chạy thử để chắc.
-- Model của Cursor nằm trong pool dùng chung của gói; model ngoài (Claude, GPT) tính theo giá API.
-- `code-finder` luôn ghi `[fast=false]`: bản Fast đắt hơn nhiều. Cú pháp `id[key=value]` theo docs Cursor (cursor.com/docs/agent/subagents).
-- ID model Claude trong `.cursor/agents/` suy ra từ docs; nếu sai, Cursor âm thầm dùng model khác → hỏi agent nó đang chạy model gì.
-- Xem mức dùng ở trang Usage trong dashboard tài khoản.
+- There is a confirmed bug: Cursor sometimes ignores `model` and uses the parent agent's model. Run a test to be sure.
+- Cursor's own models are in the plan's shared pool; outside models (Claude, GPT) are billed at API prices.
+- `code-finder` always sets `[fast=false]`: the Fast version costs much more. The `id[key=value]` syntax follows the Cursor docs (cursor.com/docs/agent/subagents).
+- The Claude model IDs in `.cursor/agents/` are inferred from the docs. If one is wrong, Cursor silently uses another model → ask the agent which model it is running.
+- See your usage on the Usage page of your account dashboard.
 
 **GitHub Copilot**
-- Giá trị `model` là tên hiển thị — gõ đúng như trong model picker.
-- Chọn agent ở dropdown trên khung chat hoặc `@tên-agent`.
+- The `model` value is the display name. Type it exactly as in the model picker.
+- Choose an agent in the dropdown on the chat box or with `@agent-name`.
 
 **Windsurf**
-- Không gắn model theo agent. Đổi model ở dropdown dưới ô chat Cascade theo bảng phân tầng trong AGENTS.md.
-- Một số bản mới dùng `.devin/rules/` thay cho `.windsurf/rules/` — nếu rule không được nhận thì chuyển sang đó.
-- Mỗi file rule / workflow tối đa 12.000 ký tự.
+- No model per agent. Switch the model in the dropdown under the Cascade chat box, following the tier table in AGENTS.md.
+- Some newer versions use `.devin/rules/` instead of `.windsurf/rules/`. If the rule is not picked up, move it there.
+- Each rule / workflow file can have at most 12,000 characters.
 
 **Gemini CLI**
-- Một số bản cần bật `"experimental": { "enableAgents": true }` trong `.gemini/settings.json`.
-- Sau khi thêm agent: `/agents reload`.
+- Some versions need `"experimental": { "enableAgents": true }` in `.gemini/settings.json`.
+- After adding agents: `/agents reload`.
 
 **Antigravity**
-- Antigravity có **custom subagent** (`.agents/agents/*.md` hoặc cấp user `~/.gemini/config/agents/`, `model: inherit | flash | pro`) và lifecycle hooks (`.agents/hooks.json`). Docs ghi subagent chạy ở App và CLI; bản IDE chưa chắc. Luật cấp user: `~/.gemini/AGENTS.md`. Xem mục 3 trong SETUP-PROMPTS.md.
-- Transcript của Antigravity không ghi tên model; câu trả lời "flash = Gemini 3.8 Flash" chỉ là agent chép bảng trong rule. Model thật xem ở log của hook `model-log.mjs` (`~/.gemini/config/hooks/model-log.jsonl`, trường `model` lấy từ `modelName`).
-- `.agents/rules/agents.md` sinh cùng nguồn với `AGENTS.md`. Chỉ cần chép thêm mục "Dự án này" sang file này — prompt mục 1 trong SETUP-PROMPTS.md làm việc này.
-- Sau khi đặt rule Always On, mở conversation mới để kiểm tra (conversation đang mở có thể chưa nhận rule vừa đổi).
-- Docs ghi `.agents/` (số nhiều); bản cũ có thể dùng `.agent/`.
-- Theo thông báo Antigravity 2.0, Agent Manager trong IDE sẽ chuyển sang app riêng.
+- Antigravity has **custom subagents** (`.agents/agents/*.md` or user-level `~/.gemini/config/agents/`, `model: inherit | flash | pro`) and lifecycle hooks (`.agents/hooks.json`). The docs say subagents run in the App and CLI; the IDE version is not certain. User-level rules: `~/.gemini/AGENTS.md`. See section 3 in SETUP-PROMPTS.md.
+- Antigravity transcripts do not record the model name; an answer such as "flash = Gemini 3.8 Flash" is only the agent copying the table in the rule. To see the real model, read the log of the `model-log.mjs` hook (`~/.gemini/config/hooks/model-log.jsonl`, field `model`, taken from `modelName`).
+- `.agents/rules/agents.md` is generated from the same source as `AGENTS.md`. You only need to copy the "This project" section into it. The section 1 prompt in SETUP-PROMPTS.md does this.
+- After setting an Always On rule, open a new conversation to check it (an open conversation may not see the changed rule).
+- The docs use `.agents/` (plural); older versions may use `.agent/`.
+- According to the Antigravity 2.0 announcement, the Agent Manager in the IDE will move to a separate app.
 
-## ⚠️ Cần kiểm tra trước khi dùng
+## ⚠️ Check before use
 
-- **Tên model** trong file riêng của từng công cụ lấy theo `models.json` của plugin và đổi rất nhanh. Luôn đối chiếu với model picker.
-- Một số trường cấu hình của Codex (`developer_instructions`, `sandbox_mode`), Gemini CLI (`kind`, `model`) và Copilot (`tools`) lấy từ tài liệu cộng đồng. Nếu công cụ báo lỗi, xem docs chính thức:
+- **Model names** in each tool's own files come from the plugin's `models.json` and change very fast. Always compare with the model picker.
+- Some config fields of Codex (`developer_instructions`, `sandbox_mode`), Gemini CLI (`kind`, `model`) and Copilot (`tools`) come from community documentation. If a tool reports an error, read the official docs:
   - Codex: https://developers.openai.com/codex/subagents
   - Copilot: https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents
   - Gemini CLI: https://geminicli.com/docs/core/subagents
   - Cursor: https://cursor.com/docs/agent/subagents
   - Antigravity: https://www.antigravity.google/docs/ide/rules
 
-## Tuỳ chỉnh
+## Customizing
 
-- Thêm agent: copy một file trong thư mục `agents/` của công cụ, đổi `name`, `description`, `model`, nội dung.
-- `description` quyết định khi nào agent được gọi — viết rõ, không trùng ý giữa các agent.
-- Quy tắc riêng của dự án → sửa `AGENTS.md` của dự án (và chép sang `.agents/rules/` cho Antigravity). Đổi model theo tài khoản → sửa file cấu hình riêng của công cụ, không sửa AGENTS.md.
+- Add an agent: copy a file in the tool's `agents/` folder, then change `name`, `description`, `model` and the content.
+- `description` decides when an agent is called. Write it clearly and do not let agents overlap.
+- Project-specific rules → edit the project's `AGENTS.md` (and copy them to `.agents/rules/` for Antigravity). Model changes for your account → edit the tool's own config file, not AGENTS.md.

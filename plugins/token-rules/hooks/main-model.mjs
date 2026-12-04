@@ -5,6 +5,7 @@
 // self-work threshold without delegating, appends a warning. Display only: never blocks; on any problem it says so and exits 0.
 import { readFileSync } from 'node:fs';
 import { loadConfig, isExpensive, lastMainModel, readTurnState, overThreshold } from '../lib/routing.mjs';
+import { t } from '../lib/i18n.mjs';
 import { claudeFeature } from '../lib/tools.mjs';
 
 function isRealUserMessage(entry) {
@@ -18,7 +19,7 @@ function main(raw) {
   const input = JSON.parse(raw);
   if (input.stop_hook_active || !claudeFeature(input, 'showModel')) return null;
   const file = input.transcript_path;
-  if (!file) return 'main-model hook: không có transcript_path';
+  if (!file) return t('mainModel.noTranscript');
 
   let models = new Map();
   let efforts = new Set();
@@ -35,9 +36,9 @@ function main(raw) {
     if (e) efforts.add(e);
     outputTokens += entry.message?.usage?.output_tokens || 0;
   }
-  const modelText = [...models].map(([m, n]) => `${m} ×${n}`).join(', ') || 'chưa thấy model';
+  const modelText = [...models].map(([m, n]) => `${m} ×${n}`).join(', ') || t('hook.noModel');
   const effortText = [...efforts].join('/') || '?';
-  return `↳ phiên chính · ${modelText} · effort ${effortText} · ${outputTokens} token output${selfWorkWarning(input)}`;
+  return t('mainModel.line', { models: modelText, effort: effortText, tokens: outputTokens, warning: selfWorkWarning(input) });
 }
 
 function selfWorkWarning(input) {
@@ -49,8 +50,8 @@ function selfWorkWarning(input) {
     if (!model || !isExpensive(model)) return '';
     const over = overThreshold(state, loadConfig(input.cwd));
     let out = '';
-    if (over.edit) out += ` · ⚠ ${model} tự sửa ${state.edits.length} file`;
-    if (over.search) out += ` · ⚠ ${model} tự tìm ${state.searches} lần`;
+    if (over.edit) out += t('mainModel.selfEdit', { model, n: state.edits.length });
+    if (over.search) out += t('mainModel.selfSearch', { model, n: state.searches });
     return out;
   } catch { return ''; }
 }

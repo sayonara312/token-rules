@@ -1,7 +1,7 @@
 {
   "name": "be-delusional",
   "version": "1.0.0",
-  "description": "Skill tuỳ chọn /be-delusional: viết lại yêu cầu với mục tiêu lớn hơn một bậc, kèm ràng buộc và cách kiểm chứng, rồi dừng chờ duyệt",
+  "description": "Optional skill /be-delusional: rewrites a request with a target one order of magnitude bigger, with constraints and a way to verify, then stops for approval",
   "author": {
     "name": "Dan McAteer"
   },

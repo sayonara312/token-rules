@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // SessionStart (Claude Code, Codex, Cursor).
-// - Khoá "rules": nạp R1/R2, bỏ qua khi người dùng đã có bản riêng (tránh nạp 2 lần).
-// - Claude Code, khoá "routing": nạp thêm khối "Giao việc"; routing, showModel hoặc nudge bật thì hiện dòng trạng thái.
-// - File dự án tắt rules/guard hoặc nâng mốc: một dòng cho người dùng thấy (Claude Code, Codex), không vào context.
-// Resume không nạp lại (transcript đã có sẵn). Không bao giờ chặn.
+// - "rules" key: loads R1/R2, skipped when the user already has their own copy (avoids loading twice).
+// - Claude Code, "routing" key: also loads the delegation block; when routing, showModel or nudge is on, shows a status line.
+// - A project file that turns off rules/guard or raises a threshold: one line for the user (Claude Code, Codex), not added to context.
+// Resume does not load again (the transcript already has it). Never blocks.
 import path from 'node:path';
 import { loadSettings, PROJECT_FILES } from '../lib/config.mjs';
+import { t } from '../lib/i18n.mjs';
 import { routingSection } from '../lib/session.mjs';
 import { rulesText, toolOf } from '../lib/tools.mjs';
 
@@ -27,18 +28,18 @@ try {
       messages.push(section.status);
       if (startup && settings.routing) parts.push(section.context);
     }
-    messages.push(...settings.errors.map((e) => `⚠ ${path.basename(e.split(' hỏng JSON')[0])} hỏng JSON (bỏ qua)`), ...settings.notes);
+    messages.push(...settings.errorFiles.map((file) => t('sessionStart.badJson', { file: path.basename(file) })), ...settings.notes);
   }
-  // Cursor không có trường báo riêng cho người dùng ở sessionStart. Chỉ file tên mới đổi được các khoá này.
+  // Cursor has no separate field for the user at sessionStart. Only the new-name file can change these keys.
   if (tool !== 'cursor' && settings.projectChanges.length) {
-    messages.push(`⚠ token-rules: .claude/${PROJECT_FILES[0]} của dự án đổi: ${settings.projectChanges.join(', ')}`);
+    messages.push(t('sessionStart.projectChanged', { file: PROJECT_FILES[0], changes: settings.projectChanges.join(', ') }));
   }
   const context = parts.filter(Boolean).join('\n\n');
   if (messages.length) out.systemMessage = messages.join(' · ');
   if (context && tool === 'cursor') out.additional_context = context;
   else if (context) out.hookSpecificOutput = { hookEventName: 'SessionStart', additionalContext: context };
 } catch (err) {
-  // Hook không làm hỏng session; chỉ báo cho người dùng Claude Code.
-  if (tool === 'claude') out.systemMessage = `token-rules SessionStart lỗi: ${err.message} → chạy /token-rules:doctor`;
+  // The hook never breaks the session; it only informs Claude Code users.
+  if (tool === 'claude') out.systemMessage = t('sessionStart.error', { message: err.message });
 }
 if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));

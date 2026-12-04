@@ -1,4 +1,4 @@
-Tuân theo toàn bộ quy tắc trong `AGENTS.md` ở thư mục gốc repo.
+Follow all rules in `AGENTS.md` at the repo root.
 
-Subagent trong `.github/agents/`: code-finder (model rẻ), architect (mạnh nhất), implementer (tầm trung), reviewer (mạnh nhất).
-Chọn agent bằng dropdown trên khung Copilot Chat hoặc @tên-agent.
+Subagents in `.github/agents/`: code-finder (cheap model), architect (strongest), implementer (mid-range), reviewer (strongest).
+Choose an agent with the dropdown on the Copilot Chat box or with @agent-name.

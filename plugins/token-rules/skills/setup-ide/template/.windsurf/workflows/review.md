@@ -1,7 +1,8 @@
 ---
-description: Review thay đổi trước khi merge (dùng model mạnh nhất)
+description: Review changes before merge (use the strongest model)
 ---
-1. Xem diff của branch hiện tại so với branch gốc.
-2. Tìm: bug và edge case, rủi ro bảo mật, lệch API contract hoặc kiến trúc, thiếu test.
-3. Mỗi vấn đề ghi: file:line, mô tả, mức độ (cao/trung/thấp), gợi ý sửa.
-4. Kết luận: MERGE được hoặc CẦN SỬA.
+1. Look at the diff of the current branch against the base branch.
+2. Look for: bugs and edge cases, security risks, drift from the API contract or architecture, missing tests.
+3. For each issue write: file:line, description, severity (high/medium/low), suggested fix.
+4. Verdict: OK TO MERGE or NEEDS CHANGES.
+Answer in the language the user writes in.

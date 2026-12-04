@@ -1,3 +1,4 @@
+import './lang-vi.mjs'; // must come first: the language is cached on first use
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { check } from '../hooks/token-guard.mjs';
 
-// Model chưa có trong bảng giá vẫn phải được nhắc context.
-for (const v of Object.keys(process.env)) if (v.startsWith('TOKEN_RULES_')) delete process.env[v];
+// A model missing from the price table must still get a context reminder.
+for (const v of Object.keys(process.env)) if ((v.startsWith('TOKEN_RULES_') && v !== 'TOKEN_RULES_LANG')) delete process.env[v];
 let n = 0;
 const line = (model, read = 160e3) => JSON.stringify({
   requestId: `r${++n}`,

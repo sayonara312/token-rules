@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// token-guard: hook UserPromptSubmit (Claude Code và Codex) cho R1 (một session, một kết quả) và R2 (model rẻ để làm).
-// Tính $ quy đổi + context hiện tại rồi nhắc đúng một lần mỗi khi tình hình xấu thêm một bậc. Không bao giờ chặn prompt.
+// token-guard: UserPromptSubmit hook (Claude Code and Codex) for R1 (one session, one outcome) and R2 (a cheaper model does the work).
+// Computes the $ equivalent + current context, then reminds exactly once each time things get one level worse. Never blocks a prompt.
+// Claude Code only: a prompt sent after the prompt cache expired on a large context gets one line, shown to the user alone.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadSettings, settingsRegisters, thresholds } from '../lib/config.mjs';
-import { STATE_DIR, loadState, readNew, evaluate } from '../lib/guard.mjs';
+import { STATE_DIR, loadState, readNew, evaluate, coldCache } from '../lib/guard.mjs';
 import { claudeLine, codexLine } from '../lib/readers.mjs';
 import { R2, isCodex, toolOf } from '../lib/tools.mjs';
 
-export function check(input, stateDir = STATE_DIR, T = thresholds(), env = process.env) {
+export function check(input, stateDir = STATE_DIR, T = thresholds(), env = process.env, now = Date.now()) {
   const { session_id: sid, transcript_path: tp } = input;
   if (!sid || !tp) return null;
   const codex = isCodex(input, env);
@@ -20,12 +21,16 @@ export function check(input, stateDir = STATE_DIR, T = thresholds(), env = proce
     if (fs.existsSync(subDir)) for (const f of fs.readdirSync(subDir)) if (f.endsWith('.jsonl')) readNew(path.join(subDir, f), st, claudeLine);
   }
   const hit = evaluate(st, T, codex ? { r2: R2.codex } : { showZeroCost: true, r2: R2.claude });
+  const cold = coldCache(st, now);
   save();
-  if (!hit) return null;
-  return { systemMessage: hit.user, hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: hit.note } };
+  if (!hit) return cold ? { systemMessage: cold } : null;
+  return {
+    systemMessage: [cold, hit.user].filter(Boolean).join(' '),
+    hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: hit.note },
+  };
 }
 
-// Máy còn đăng ký bản token-guard cũ trong settings.json thì bản của plugin im, tránh nhắc 2 lần.
+// When the machine still registers an old token-guard in settings.json, the plugin's copy stays silent, to avoid reminding twice.
 const USER_HOOK = /\.claude[\\/]+hooks[\\/]+token-guard\.mjs/;
 
 async function main() {
@@ -37,7 +42,7 @@ async function main() {
     const silent = !settings.guard || (!isCodex(input) && settingsRegisters(USER_HOOK));
     const out = silent ? null : check(input, STATE_DIR, settings.thresholds);
     if (out) process.stdout.write(JSON.stringify(out));
-  } catch { /* hook không bao giờ làm hỏng prompt */ }
+  } catch { /* the hook never breaks a prompt */ }
   process.exit(0);
 }
 

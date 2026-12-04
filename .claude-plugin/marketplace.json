@@ -1,6 +1,6 @@
 {
   "name": "token-rules",
-  "description": "Bớt hao token khi dùng AI agent",
+  "description": "token-rules by Nura: rules, reminders and cost reports for AI coding agents",
   "owner": {
     "name": "Trọng Phan"
   },
@@ -8,22 +8,22 @@
     {
       "name": "token-rules",
       "source": "./plugins/token-rules",
-      "description": "Luật R1/R2 nạp đầu session, nhắc khi session đắt, skill chọn model; tuỳ chọn: chia việc cho subagent, hiện model và effort thật"
+      "description": "token-rules by Nura. R1/R2 rules loaded at session start, warnings when a session gets expensive, a model-selection skill; optional: delegation to subagents, display of the real model and effort"
     },
     {
       "name": "be-delusional",
       "source": "./plugins/be-delusional",
-      "description": "Skill tuỳ chọn /be-delusional: viết lại yêu cầu với mục tiêu lớn hơn một bậc rồi dừng chờ duyệt (của Dan McAteer, MIT)"
+      "description": "Optional skill /be-delusional: rewrites a request with a target one order of magnitude bigger, then stops for approval (by Dan McAteer, MIT)"
     },
     {
       "name": "model-selection-rule",
       "source": "./plugins/model-selection-rule",
-      "description": "Đã gộp vào token-rules: bản này để trống, chỉ để máy đã cài cập nhật được rồi gỡ"
+      "description": "Merged into token-rules: this version is empty, only so installed machines can update and then remove it"
     },
     {
       "name": "nura-setup-ide",
       "source": "./plugins/nura-setup-ide",
-      "description": "Đã gộp vào token-rules: bản này chỉ nhắc lệnh chuyển"
+      "description": "Merged into token-rules: this version only shows the migration commands"
     }
   ]
 }

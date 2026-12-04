@@ -1,9 +1,11 @@
+import './lang-vi.mjs'; // must come first: the language is cached on first use
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { audit, callCost, LIMITS } from '../lib/audit.mjs';
+import { audit, callCost, report, LIMITS } from '../lib/audit.mjs';
+import { surface, projectFolder } from '../lib/surface.mjs';
 
 let n = 0;
 const T0 = Date.parse('2026-11-10T00:00:00Z');
@@ -97,7 +99,7 @@ test('I4 charges Opus outside architect/reviewer as the Sonnet price gap', async
 
 test('a prompt over the long tier threshold, cache reads and writes included, is priced higher as a whole', () => {
   const u = (extra) => ({ input_tokens: 10e3, output_tokens: 1000, cache_read_input_tokens: 60e3, cache_creation_input_tokens: 30e3 + extra });
-  const at = callCost('claude-haiku-5-5', u(0));   // đúng 100.000
+  const at = callCost('claude-haiku-5-5', u(0));   // exactly 100,000
   const over = callCost('claude-haiku-5-5', u(1)); // 100.001
   const usd = (pi, po, pr, w) => (10e3 * pi + 1000 * po + 60e3 * pr + w * pi * 1.25) / 1e6;
   assert.equal(at.ctx, 100e3);
@@ -105,7 +107,7 @@ test('a prompt over the long tier threshold, cache reads and writes included, is
   assert.equal(at.pr, 0.01);
   assert.ok(Math.abs(over.cost - usd(0.5, 2.5, 0.05, 30e3 + 1)) < 1e-12);
   assert.equal(over.pr, 0.05);
-  // Giá tham chiếu quyết định bậc, không phải tên model của lượt gọi.
+  // The reference price decides the tier, not the call's model name.
   assert.equal(callCost('x', u(1), 'claude-haiku-5-5').cost, over.cost);
 });
 
@@ -140,4 +142,67 @@ test('duplicate usage lines (same message+request) are counted once', async () =
 test('since filter skips older calls', async () => {
   const r = await audit({ root: fixture([call(0), call(60 * 24 * 3)]), since: new Date(T0 + 864e5) });
   assert.equal(r.sessions[0].calls, 1);
+});
+
+// ---------- preloaded text ----------
+
+const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+const chars = (n) => 'x'.repeat(n);
+function machine() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-'));
+  const claude = path.join(home, '.claude');
+  const cwd = path.join(home, 'proj');
+  fs.mkdirSync(cwd);
+  return { home, claude, cwd, env: { HOME: home, USERPROFILE: home } };
+}
+const byKind = (s) => Object.fromEntries(s.rows.map((r) => [r.name ?? r.kind, r]));
+
+test('preloaded text: memory with @imports, rules, index and two plugins', () => {
+  const m = machine();
+  put(path.join(m.claude, 'CLAUDE.md'), `@extra.md\n\`@skip.md\`\n${chars(298)}`);
+  put(path.join(m.claude, 'extra.md'), chars(320));
+  put(path.join(m.claude, 'skip.md'), chars(9999));
+  put(path.join(m.claude, 'rules', 'scoped.md'), `---\npaths: ["*.ts"]\n---\n${chars(9999)}`);
+  put(path.join(m.cwd, 'CLAUDE.md'), chars(640));
+  put(path.join(m.cwd, 'AGENTS.md'), chars(9999));
+  put(path.join(m.claude, 'projects', projectFolder(m.cwd), 'memory', 'MEMORY.md'), chars(160));
+  const plugins = {};
+  for (const name of ['one', 'two']) {
+    const dir = path.join(m.home, 'plugins', name);
+    plugins[`${name}@mk`] = [{ scope: 'user', installPath: dir }];
+    put(path.join(dir, 'skills', 'abc', 'SKILL.md'), `---\nname: abc\ndescription: "${chars(317)}"\n---\nbody`);
+    put(path.join(dir, 'skills', 'off', 'SKILL.md'), `---\ndescription: ${chars(999)}\ndisable-model-invocation: true\n---\n`);
+    put(path.join(dir, 'agents', 'ag.md'), `---\nname: ag\ndescription: >\n  ${chars(318)}\n---\n`);
+  }
+  put(path.join(m.claude, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins }));
+  put(path.join(m.cwd, '.mcp.json'), JSON.stringify({ mcpServers: { a: {}, b: {} } }));
+  const s = surface(m.cwd, m.env, m.home);
+  const r = byKind(s);
+  assert.deepEqual([r.userMemory.count, r.userMemory.tokens], [2, Math.round((298 + '@extra.md\n`@skip.md`\n'.length + 320) / 3.2)]);
+  assert.deepEqual([r.projectMemory.count, r.projectMemory.tokens], [1, 200]);
+  assert.equal(r.memoryIndex.tokens, 50);
+  assert.deepEqual([r['one@mk'].count, r['one@mk'].tokens], [2, 200]);
+  assert.equal(r['two@mk'].tokens, 200);
+  assert.equal(s.mcpServers, 2);
+});
+
+test('preloaded text: a missing source is unmeasured, never 0; AGENTS.md counts without a CLAUDE.md', () => {
+  const m = machine();
+  const empty = byKind(surface(m.cwd, m.env, m.home));
+  for (const kind of ['userMemory', 'projectMemory', 'memoryIndex', 'userDescriptions']) assert.equal(empty[kind].tokens, null, kind);
+  put(path.join(m.cwd, 'AGENTS.md'), chars(320));
+  assert.equal(byKind(surface(m.cwd, m.env, m.home)).projectMemory.tokens, 100);
+});
+
+test('preloaded text: the report shows the section next to the measured preload', async () => {
+  const m = machine();
+  const hook = (event, chars_) => ({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: event, content: [chars(chars_)] } });
+  const res = await audit({ root: fixture([hook('SessionStart', 320), call(0, { read: 30e3 }), hook('SessionStart', 9999), call(1, { read: 31e3 })]) });
+  const md = report(res, { since: new Date(0), loaded: surface(m.cwd, m.env, m.home) });
+  assert.match(md, /## Phần nạp sẵn của /);
+  assert.match(md, /\| chưa đo \|/);
+  assert.match(md, /hook SessionStart.*\| 1 \| 100 \|/);
+  const bare = await audit({ root: fixture([call(0)]) });
+  assert.match(report(bare, { since: new Date(0), loaded: surface(m.cwd, m.env, m.home) }), /hook SessionStart.*\| — \| chưa đo \|/);
+  assert.match(md, /Mọi dự án: trung vị.*30000 token \(1 session\)/);
 });
