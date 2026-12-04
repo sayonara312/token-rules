@@ -1,10 +1,12 @@
-// Shared helpers for the routing hooks: effective routing config (preset -> userConfig -> project file),
+// Shared helpers for the routing hooks: effective routing config (preset -> ~/.token-rules/config.json ->
+// userConfig -> project file),
 // app detection, transcript model lookup, prompt classification and per-turn state location.
 // Pure Node, no dependencies. Hooks only ever REMIND; nothing here blocks a tool.
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { userLayer, projectLayer } from './config.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const TIERS = ['cheap', 'mid', 'strong'];
@@ -49,56 +51,52 @@ export function loadConfig(cwd, env = process.env) {
   for (const a of EFFORT_AGENTS) effortDefaults[a] = routing.taskRouting?.[a]?.default?.effort;
   applyEfforts(effortDefaults, cfg.effortDefaults);
   let profile = 'default';
-  let error;
   let warning;
 
-  // userConfig of this machine (plugin option env vars)
+  // One layer of config.json / project file: profile preset first, then the explicit keys on top.
+  const apply = (data, source) => {
+    if (data.profile !== undefined) {
+      if (routing.profiles[data.profile]) {
+        const p = preset(routing, data.profile);
+        profile = data.profile;
+        sources.profile = source;
+        Object.assign(cfg.tiers, p.tiers);
+        Object.assign(cfg.nudge, p.nudge);
+        cfg.requireReview = p.requireReview;
+        for (const t of TIERS) sources[t] = source;
+        if (applyEfforts(effortDefaults, p.effortDefaults)) sources.effort = source;
+      } else {
+        warning = `profile "${data.profile}" không có trong routing.json (small|default|critical) → bỏ qua`;
+      }
+    }
+    if (data.tiers && typeof data.tiers === 'object') {
+      for (const t of TIERS) {
+        if (typeof data.tiers[t] === 'string' && data.tiers[t].trim()) { cfg.tiers[t] = data.tiers[t].trim(); sources[t] = source; }
+      }
+    }
+    if (data.nudge && typeof data.nudge === 'object') {
+      for (const k of ['maxSelfEdits', 'maxSelfSearches']) {
+        if (Number.isFinite(data.nudge[k])) cfg.nudge[k] = data.nudge[k];
+      }
+    }
+    if (typeof data.requireReview === 'boolean') cfg.requireReview = data.requireReview;
+    if (applyEfforts(effortDefaults, data.effortDefaults)) sources.effort = source;
+  };
+
+  const user = userLayer(env);
+  if (user) apply(user.data, 'máy');
+
+  // userConfig of this machine (plugin option env vars); "auto" = not set
   for (const t of TIERS) {
     const v = (env[`CLAUDE_PLUGIN_OPTION_MODEL_${t.toUpperCase()}`] || '').trim();
-    if (v) { cfg.tiers[t] = v; sources[t] = 'máy'; }
+    if (v && v !== 'auto') { cfg.tiers[t] = v; sources[t] = 'máy'; }
   }
 
-  // project file <cwd>/.claude/nura-setup-ide.json
-  const file = cwd ? join(cwd, '.claude', 'nura-setup-ide.json') : null;
-  if (file && existsSync(file)) {
-    let proj = null;
-    try {
-      proj = readJson(file);
-      if (!proj || typeof proj !== 'object' || Array.isArray(proj)) throw new Error('không phải object JSON');
-    } catch (err) {
-      error = `${file} hỏng JSON: ${err.message}`;
-    }
-    if (proj) {
-      if (proj.profile !== undefined) {
-        if (routing.profiles[proj.profile]) {
-          const p = preset(routing, proj.profile);
-          profile = proj.profile;
-          sources.profile = 'dự án';
-          Object.assign(cfg.tiers, p.tiers);
-          Object.assign(cfg.nudge, p.nudge);
-          cfg.requireReview = p.requireReview;
-          for (const t of TIERS) sources[t] = 'dự án';
-          if (applyEfforts(effortDefaults, p.effortDefaults)) sources.effort = 'dự án';
-        } else {
-          warning = `profile "${proj.profile}" không có trong routing.json (small|default|critical) → bỏ qua`;
-        }
-      }
-      if (proj.tiers && typeof proj.tiers === 'object') {
-        for (const t of TIERS) {
-          if (typeof proj.tiers[t] === 'string' && proj.tiers[t].trim()) { cfg.tiers[t] = proj.tiers[t].trim(); sources[t] = 'dự án'; }
-        }
-      }
-      if (proj.nudge && typeof proj.nudge === 'object') {
-        for (const k of ['maxSelfEdits', 'maxSelfSearches']) {
-          if (Number.isFinite(proj.nudge[k])) cfg.nudge[k] = proj.nudge[k];
-        }
-      }
-      if (typeof proj.requireReview === 'boolean') cfg.requireReview = proj.requireReview;
-      if (applyEfforts(effortDefaults, proj.effortDefaults)) sources.effort = 'dự án';
-    }
-  }
+  const project = projectLayer(cwd);
+  if (project) apply(project.data, 'dự án');
 
   const out = { profile, tiers: cfg.tiers, nudge: cfg.nudge, requireReview: cfg.requireReview, effortDefaults, sources };
+  const error = project?.error || user?.error;
   if (error) out.error = error;
   if (warning) out.warning = warning;
   return out;

@@ -8,6 +8,7 @@
 // Never blocks the prompt; on any problem it adds nothing and exits 0.
 import { readFileSync } from 'node:fs';
 import { loadConfig, loadRouting, modelFamily, classifyDetail, excludedBy, routeFor } from '../lib/routing.mjs';
+import { claudeFeature } from '../lib/tools.mjs';
 
 const TIER_LABEL = { cheap: 'rẻ', mid: 'vừa' };
 const TIER_AGENT = { cheap: 'code-finder', mid: 'implementer' };
@@ -65,7 +66,7 @@ function effortHint(input) {
 function main(raw) {
   const input = JSON.parse(raw);
   const file = input.transcript_path;
-  if (!file) return null;
+  if (!file || !claudeFeature(input, 'routing')) return null;
   let model = null;
   let effort = null;
   for (const line of readFileSync(file, 'utf8').split('\n')) {

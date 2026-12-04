@@ -10,26 +10,61 @@
   "license": "MIT",
   "keywords": ["tokens", "hooks", "subagent", "model-routing"],
   "userConfig": {
+    "rules": {
+      "type": "string",
+      "title": "Nạp luật R1/R2",
+      "description": "Nạp luật đầu session. auto = bật, trừ khi ~/.token-rules/config.json hoặc biến TOKEN_RULES_RULES nói khác.",
+      "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
+    "guard": {
+      "type": "string",
+      "title": "Nhắc khi session đắt",
+      "description": "Nhắc khi chạm ngân sách, context lớn hoặc chạy model đắt. auto = bật.",
+      "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
+    "routing": {
+      "type": "string",
+      "title": "Chia việc cho subagent",
+      "description": "Nạp bảng vai và gợi ý tầng theo từng prompt. auto = tắt.",
+      "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
+    "show_model": {
+      "type": "string",
+      "title": "Hiện model thật",
+      "description": "Hiện model và effort sau mỗi lượt và mỗi subagent. auto = tắt.",
+      "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
+    "nudge": {
+      "type": "string",
+      "title": "Nhắc khi model đắt tự làm",
+      "description": "Nhắc giao subagent khi phiên chính tự sửa/tìm quá nhiều. auto = tắt.",
+      "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
     "model_cheap": {
       "type": "string",
       "title": "Model tầng rẻ (code-finder)",
-      "description": "Tìm code, đọc log, chạy test. Mặc định haiku.",
-      "options": ["haiku", "sonnet", "opus"],
-      "default": "haiku"
+      "description": "Tìm code, đọc log, chạy test. auto = mặc định (haiku).",
+      "options": ["auto", "haiku", "sonnet", "opus"],
+      "default": "auto"
     },
     "model_mid": {
       "type": "string",
       "title": "Model tầng vừa (implementer, reviewer diff nhỏ)",
-      "description": "Viết code + test theo brief. Mặc định sonnet.",
-      "options": ["haiku", "sonnet", "opus"],
-      "default": "sonnet"
+      "description": "Viết code + test theo brief. auto = mặc định (sonnet).",
+      "options": ["auto", "haiku", "sonnet", "opus"],
+      "default": "auto"
     },
     "model_strong": {
       "type": "string",
       "title": "Model tầng mạnh (architect, reviewer)",
-      "description": "Plan, kiến trúc, review. Mặc định opus; hết quota thì hạ xuống sonnet.",
-      "options": ["haiku", "sonnet", "opus", "fable"],
-      "default": "opus"
+      "description": "Plan, kiến trúc, review. auto = mặc định (opus); hết quota thì hạ xuống sonnet.",
+      "options": ["auto", "haiku", "sonnet", "opus", "fable"],
+      "default": "auto"
     }
   }
 }

@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig, loadRouting, modelFamily, lastMainModel, stateDir, turnStatePath, overThreshold } from '../lib/routing.mjs';
+import { claudeFeature } from '../lib/tools.mjs';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const SEARCH_TOOLS = new Set(['Grep', 'Glob', 'Read']);
@@ -29,7 +30,7 @@ function main(raw) {
   const isEdit = EDIT_TOOLS.has(tool);
   const isSearch = SEARCH_TOOLS.has(tool);
   const isDelegate = DELEGATE_TOOLS.has(tool);
-  if (!isEdit && !isSearch && !isDelegate) return null;
+  if ((!isEdit && !isSearch && !isDelegate) || !claudeFeature(input, 'nudge')) return null;
 
   const promptId = input.prompt_id ?? null;
   const path = turnStatePath(input.session_id);
