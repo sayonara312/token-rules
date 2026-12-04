@@ -33,7 +33,7 @@ function tierHint(input, model) {
     const who = label(a) === label(r)
       ? `\`token-rules:architect\`/\`reviewer\` (${label(a)})`
       : `\`token-rules:architect\` (${label(a)}) / \`reviewer\` (${label(r)})`;
-    return `Gợi ý tầng: việc thuộc tầng mạnh (khớp: "${keyword}") → giao ${who} hoặc đổi model phiên chính trong app.`;
+    return `Gợi ý tầng: việc thuộc tầng mạnh (khớp: "${keyword}") → giao ${who} hoặc mở session riêng kèm bàn giao.`;
   }
   return null;
 }

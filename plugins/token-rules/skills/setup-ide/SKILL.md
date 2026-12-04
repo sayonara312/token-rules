@@ -13,9 +13,10 @@ Bộ mẫu đi kèm plugin, ở `${CLAUDE_PLUGIN_ROOT}/skills/setup-ide/template
 ## Với Claude Code, plugin đã lo hết
 
 Cài plugin là đủ, không cần chép gì:
-- **Luật**: hook `SessionStart` nạp `$SRC/AGENTS.md` + `${CLAUDE_PLUGIN_ROOT}/rules/claude-code.md` vào mỗi session.
-  Nếu dự án hoặc `~/.claude/CLAUDE.md` đã có bản luật riêng (có mục "## Tự chọn model") thì plugin không nạp
-  AGENTS.md, chỉ nạp phần Claude Code.
+- **Bật tính năng**: chia việc (`routing`), hiện model thật (`showModel`) và nhắc tự làm (`nudge`) mặc định tắt; bật trong
+  `/plugin configure token-rules@token-rules`, `~/.token-rules/config.json` hoặc `.claude/token-rules.json` của dự án.
+- **Luật**: hook `SessionStart` nạp R1/R2, khi bật `routing` thêm khối "Giao việc". Dự án hoặc `~/.claude/CLAUDE.md` đã có
+  mục chia việc riêng ("## Tự chọn model" hoặc "## Giao việc") thì plugin không nạp bảng vai của nó.
 - **Subagent**: `token-rules:code-finder` / `:architect` / `:implementer` / `:reviewer`.
 - **Hook** hiện model + effort: SubagentStop, UserPromptSubmit, Stop; PostToolUse nhắc giao subagent khi model đắt tự làm quá nhiều.
 - **Model theo tầng**: `userConfig` (`/plugin configure token-rules@token-rules`).

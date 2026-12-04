@@ -148,30 +148,32 @@ test('guard tắt: token-guard và Antigravity guard im', () => {
 
 // Mỗi hook chỉ dành cho Claude Code: khoá điều khiển nó và một input làm nó lên tiếng khi khoá bật.
 const claudeHooks = {
-  'routing-session-start.mjs': ['routing', () => startup(tmp())],
+  'session-start.mjs': ['routing', () => startup(tmp())],
   'model-context.mjs': ['routing', () => ({ session_id: 's', transcript_path: OPUS, cwd: tmp(), prompt: 'tìm file cấu hình ở đâu' })],
   'subagent-model.mjs': ['showModel', () => ({ agent_type: 'x', agent_transcript_path: OPUS, cwd: tmp() })],
   'main-model.mjs': ['showModel', () => ({ session_id: 's', transcript_path: OPUS, cwd: tmp() })],
   'tool-counter.mjs': ['nudge', () => ({ session_id: 's', prompt_id: 'p', transcript_path: OPUS, cwd: project({ nudge: { maxSelfEdits: 1 } }), tool_name: 'Edit', tool_input: { file_path: 'a.js' } })],
 };
 const ALL_ON = { TOKEN_RULES_ROUTING: '1', TOKEN_RULES_SHOW_MODEL: '1', TOKEN_RULES_NUDGE: '1' };
+// SessionStart còn nạp R1/R2 cho mọi công cụ: tắt "rules" để chỉ xét phần dành riêng cho Claude Code.
+const only = (file, env) => (file === 'session-start.mjs' ? { TOKEN_RULES_RULES: '0', ...env } : env);
 
 for (const [file, [key, input]] of Object.entries(claudeHooks)) {
   test(`${file}: tắt khi "${key}" tắt, chạy khi bật`, () => {
     const on = { [`TOKEN_RULES_${ENV_KEY[key]}`]: '1' };
-    const out = run(file, input(), machine(on).env);
+    const out = run(file, input(), machine(only(file, on)).env);
     assert.notDeepEqual(out, {}, 'bật thì phải có output');
     const others = Object.fromEntries(Object.entries(ALL_ON).filter(([k]) => k !== `TOKEN_RULES_${ENV_KEY[key]}`));
     const off = { ...input(), cwd: tmp() };
-    const partial = run(file, off, machine(others).env);
+    const partial = run(file, off, machine(only(file, others)).env);
     // SessionStart còn dòng trạng thái khi khoá khác bật, nhưng không nạp context.
-    if (file === 'routing-session-start.mjs') assert.equal(context(partial), undefined);
+    if (file === 'session-start.mjs') assert.equal(context(partial), undefined);
     else assert.deepEqual(partial, {});
-    assert.deepEqual(run(file, off, machine().env), {});
+    assert.deepEqual(run(file, off, machine(only(file, {})).env), {});
   });
 
   test(`${file}: input Codex hoặc Cursor không ra gì dù mọi khoá bật`, () => {
-    const env = machine(ALL_ON).env;
+    const env = machine(only(file, ALL_ON)).env;
     const base = input();
     const rollout = write(path.join(tmp(), 'rollout-x.jsonl'), fs.readFileSync(OPUS, 'utf8'));
     assert.deepEqual(run(file, { ...base, transcript_path: rollout }, env), {}, 'Codex theo tên transcript');
@@ -183,9 +185,19 @@ for (const [file, [key, input]] of Object.entries(claudeHooks)) {
 }
 
 test('showModel bật mà routing tắt: SessionStart chỉ hiện dòng trạng thái, không nạp context', () => {
-  const out = run('routing-session-start.mjs', startup(tmp()), machine({ TOKEN_RULES_SHOW_MODEL: '1' }).env);
+  const out = run('session-start.mjs', startup(tmp()), machine({ TOKEN_RULES_SHOW_MODEL: '1', TOKEN_RULES_RULES: '0' }).env);
   assert.match(out.systemMessage, /^token-rules /);
   assert.equal(context(out), undefined);
+});
+
+test('Codex và Cursor chỉ nhận R1/R2, không nhận khối chia việc hay dòng trạng thái', () => {
+  const env = machine(ALL_ON).env;
+  for (const input of [{ source: 'startup', transcript_path: '/x/rollout-1.jsonl' }, { cursor_version: '3' }]) {
+    const out = run('session-start.mjs', input, env);
+    assert.match(context(out), /R1\./);
+    assert.doesNotMatch(context(out), /Giao việc|token-rules:/);
+    assert.equal(out.systemMessage, undefined);
+  }
 });
 
 // ---------- phải im ----------
@@ -214,7 +226,7 @@ test('nura-setup-ide cũ còn hook: tắt routing/showModel/nudge và báo lện
   installed(m, 'nura-setup-ide@token-rules', ['hooks/model-context.mjs']);
   for (const [file, [, input]] of Object.entries(claudeHooks)) {
     const out = run(file, input(), m.env);
-    if (file === 'routing-session-start.mjs') assert.equal(context(out), undefined);
+    if (file === 'session-start.mjs') assert.doesNotMatch(context(out), /Giao việc/);
     else assert.deepEqual(out, {}, file);
   }
   const start = run('session-start.mjs', startup(tmp()), m.env);
@@ -228,7 +240,9 @@ test('bản stub của nura (không còn hooks/model-context.mjs) không làm t�
   installed(m, 'nura-setup-ide@token-rules', ['.claude-plugin/plugin.json']);
   assert.equal(legacyPlugins(m.env).nura, null);
   assert.match(run('main-model.mjs', claudeHooks['main-model.mjs'][1](), m.env).systemMessage, /phiên chính/);
-  assert.equal(run('session-start.mjs', startup(tmp()), m.env).systemMessage, undefined);
+  const start = run('session-start.mjs', startup(tmp()), m.env);
+  assert.doesNotMatch(start.systemMessage, /uninstall/);
+  assert.match(context(start), /Giao việc/);
 });
 
 test('token-rules@sayonara-setup còn cài: tắt rules/guard và in lệnh gỡ; Codex không bị ảnh hưởng', () => {
