@@ -1,3 +1,4 @@
+import './isolate-home.mjs'; // phải đứng đầu: lib đọc HOME ngay khi import
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

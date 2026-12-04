@@ -130,9 +130,33 @@ test('doctor: userConfig trong settings.json và file dự án tên cũ được
   const cwd = tmp();
   write(path.join(cwd, '.claude', 'nura-setup-ide.json'), { showModel: true });
   const out = doctor(m, cwd);
-  assert.match(out, /routing=bật showModel=bật/);
+  assert.match(out, /routing=bật showModel=tắt/);
   assert.match(out, /vừa=opus \(máy\)/);
   assert.match(out, /nura-setup-ide\.json \(tên cũ, vẫn đọc/);
+});
+
+test('doctor: bản cũ đang tắt vẫn được nhắc gỡ, không nói là đang làm tắt khoá', () => {
+  const m = machine();
+  installed(m, [['nura-setup-ide@token-rules', ['hooks/model-context.mjs']], ['token-rules@sayonara-setup']]);
+  write(path.join(m.claude, 'settings.json'), { enabledPlugins: { 'nura-setup-ide@token-rules': false, 'token-rules@sayonara-setup': false } });
+  const out = doctor(m);
+  for (const key of ['nura-setup-ide@token-rules', 'token-rules@sayonara-setup']) {
+    assert.match(out, new RegExp(`WARN +bản cũ +${key} còn cài`), key);
+    assert.ok(out.includes(`claude plugin uninstall ${key}`), key);
+  }
+  assert.doesNotMatch(out, /đang tắt (rules|routing)|bản chuyển đổi/);
+  assert.match(out, /rules=bật guard=bật/);
+});
+
+test('doctor: tên thư mục transcript thay mọi ký tự không phải chữ, số ASCII bằng "-"', () => {
+  const m = machine();
+  const cwd = path.join(tmp(), 'app_ab12', 'dự án (v2).x@1');
+  fs.mkdirSync(cwd, { recursive: true });
+  const name = cwd.replace(/[^A-Za-z0-9]/g, '-');
+  assert.match(name, /-app-ab12-d---n--v2--x-1$/);
+  write(path.join(m.claude, 'projects', name, 's.jsonl'),
+    `${JSON.stringify({ type: 'attachment', attachment: { hookEvent: 'SessionStart', content: 'token-rules' } })}\n`);
+  assert.match(doctor(m, cwd), /OK +hook chạy +SessionStart đều có/);
 });
 
 // ---------- manifest và tài liệu ----------

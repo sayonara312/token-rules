@@ -1,6 +1,7 @@
 // Mốc nhắc và bật/tắt tính năng.
 // Thứ tự đè: mặc định → ~/.token-rules/config.json → biến môi trường → userConfig của plugin →
-// <dự án>/.claude/token-rules.json (chưa có thì đọc file cũ .claude/nura-setup-ide.json).
+// <dự án>/.claude/token-rules.json (chưa có thì đọc file cũ .claude/nura-setup-ide.json: chỉ profile, tiers,
+// ngưỡng nhắc, requireReview, effortDefaults như nghĩa cũ; không bật, tắt hay đổi mốc nào ở đây).
 // Giá trị không hiểu được ("auto", chữ lạ, mốc âm) thì bỏ qua, giữ giá trị của lớp dưới.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -96,21 +97,56 @@ export function installedPlugins(env = process.env) {
   } catch { return {}; }
 }
 
-// Bản cũ còn cài trong Claude Code, đọc installed_plugins.json.
-// nura: tên đầy đủ của nura-setup-ide còn hook thật (bản stub chuyển đổi không có). sayonara: token-rules cũ.
-export function legacyPlugins(env = process.env) {
-  const plugins = installedPlugins(env);
-  const paths = (key) => [plugins[key]].flat().map((i) => i?.installPath).filter(Boolean);
-  const nura = Object.keys(plugins).find((key) => key.startsWith('nura-setup-ide@')
-    && paths(key).some((p) => fs.existsSync(path.join(p, 'hooks', 'model-context.mjs')))) ?? null;
-  const old = 'token-rules@sayonara-setup';
-  // Đang chạy chính bản đó thì không tự tắt mình.
-  const sayonara = Object.hasOwn(plugins, old) && !paths(old).some((p) => same(p, OWN_ROOT)) ? old : null;
-  return { nura, sayonara };
+// enabledPlugins theo thứ tự đè của Claude Code: user → settings.json của dự án → settings.local.json.
+// Không nơi nào đặt false thì plugin đang bật.
+function enabledFor(key, cwd, env) {
+  const files = [path.join(claudeDir(env), 'settings.json'),
+    ...(cwd ? ['settings.json', 'settings.local.json'].map((name) => path.join(cwd, '.claude', name)) : [])];
+  const values = files.map((f) => readLayer(f)?.data.enabledPlugins?.[key]).filter((v) => v != null);
+  return values.at(-1) !== false;
+}
+
+// Bản cài cấp user chạy mọi nơi; bản cài cho dự án chỉ chạy ở đúng projectPath.
+const runsIn = (install, cwd) => install.scope === 'user' || !install.projectPath || Boolean(cwd && same(install.projectPath, cwd));
+
+/**
+ * Bản cũ còn cài trong Claude Code, kể cả đang tắt: [{ kind, key, active }]; active = thật sự chạy cho cwd.
+ * nura: nura-setup-ide còn hook thật (bản stub chuyển đổi không có). sayonara: token-rules cũ.
+ */
+export function legacyInstalls(env = process.env, cwd) {
+  return Object.entries(installedPlugins(env)).flatMap(([key, value]) => {
+    let installs = [value].flat().filter((i) => i?.installPath);
+    let kind = null;
+    if (key.startsWith('nura-setup-ide@')) {
+      kind = 'nura';
+      installs = installs.filter((i) => fs.existsSync(path.join(i.installPath, 'hooks', 'model-context.mjs')));
+    } else if (key === 'token-rules@sayonara-setup' && !installs.some((i) => same(i.installPath, OWN_ROOT))) {
+      kind = 'sayonara'; // đang chạy chính bản đó thì không tự tắt mình
+    }
+    if (!kind || !installs.length) return [];
+    return [{ kind, key, active: installs.some((i) => runsIn(i, cwd)) && enabledFor(key, cwd, env) }];
+  });
+}
+
+// Tên bản cũ đang chạy cho cwd, hoặc null.
+export function legacyPlugins(env = process.env, cwd) {
+  const active = legacyInstalls(env, cwd).filter((p) => p.active);
+  const first = (kind) => active.find((p) => p.kind === kind)?.key ?? null;
+  return { nura: first('nura'), sayonara: first('sayonara') };
+}
+
+// Những chỗ file dự án nới lỏng so với các lớp dưới: tắt rules/guard, nâng mốc nhắc.
+function loosened(before, after) {
+  const show = { budget: (v) => `$${v}`, ctxWarn: k, ctxHard: k };
+  return [
+    ...['rules', 'guard'].filter((key) => before[key] && !after[key]).map((key) => `tắt ${key}`),
+    ...Object.entries(show).filter(([key]) => after.limits[key] > before.limits[key])
+      .map(([key, f]) => `${key} ${f(before.limits[key])} → ${f(after.limits[key])}`),
+  ];
 }
 
 /**
- * Cấu hình hiệu lực: các khoá bật/tắt, mốc nhắc, lỗi file và lời báo cho người dùng.
+ * Cấu hình hiệu lực: các khoá bật/tắt, mốc nhắc, lỗi file, lời báo cho người dùng và chỗ file dự án nới lỏng.
  * Bản cũ còn cài chỉ ảnh hưởng Claude Code: tắt phần trùng để không nhắc hai lần.
  */
 export function loadSettings(cwd, env = process.env, tool = 'claude') {
@@ -118,19 +154,26 @@ export function loadSettings(cwd, env = process.env, tool = 'claude') {
   const project = projectLayer(cwd);
   const out = { ...FEATURES };
   let limits = { ...DEFAULTS };
-  for (const data of [user?.data, envLayer(env), optionLayer(env), project?.data]) {
-    if (!data) continue;
+  const apply = (data) => {
+    if (!data) return;
     for (const key of Object.keys(FEATURES)) {
-      // nudge còn nhận {maxSelfEdits, maxSelfSearches}: có object nghĩa là bật.
-      const v = bool(data[key]) ?? (key === 'nudge' && isObject(data[key]) ? true : null);
+      const v = bool(data[key]);
       if (v != null) out[key] = v;
     }
     limits = marks(data, limits);
-  }
+  };
+  apply(user?.data);
+  // Ở cấp máy, nudge dạng {maxSelfEdits, maxSelfSearches} nghĩa là bật; ở file dự án chỉ đặt ngưỡng (lib/routing.mjs).
+  if (isObject(user?.data.nudge)) out.nudge = true;
+  apply(envLayer(env));
+  apply(optionLayer(env));
+  const before = { ...out, limits };
+  if (project && path.basename(project.file) === PROJECT_FILES[0]) apply(project.data);
+  const projectChanges = loosened(before, { ...out, limits });
   const errors = [user?.error, project?.error].filter(Boolean);
   const notes = [];
   if (tool === 'claude') {
-    const { nura, sayonara } = legacyPlugins(env);
+    const { nura, sayonara } = legacyPlugins(env, cwd);
     if (nura && (out.routing || out.showModel || out.nudge)) {
       out.routing = out.showModel = out.nudge = false;
       notes.push(`⚠ token-rules: ${nura} còn cài nên tắt routing/showModel/nudge. Gỡ bằng \`claude plugin uninstall ${nura}\`.`);
@@ -140,5 +183,5 @@ export function loadSettings(cwd, env = process.env, tool = 'claude') {
       notes.push(`⚠ token-rules: ${sayonara} còn cài nên tắt rules/guard. Gỡ bằng \`claude plugin uninstall ${sayonara}\`.`);
     }
   }
-  return { ...out, thresholds: limits, errors, notes };
+  return { ...out, thresholds: limits, errors, notes, projectChanges };
 }

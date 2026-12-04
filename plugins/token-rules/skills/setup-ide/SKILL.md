@@ -65,7 +65,8 @@ công cụ đó theo `$SRC/SETUP-PROMPTS.md` mục 1 bước 2 (project) hoặc 
 - `.claude/token-rules.json`: hỏi người dùng chọn profile cho dự án (`small` = dự án nhỏ, tầng mạnh dùng model bậc Chuẩn · `default` ·
   `critical` = mọi thay đổi qua reviewer, tầng vừa/mạnh dùng model bậc Sâu), rồi tạo file `{"profile": "<đã chọn>"}` (chưa có thì tạo,
   đã có thì chỉ cập nhật key `profile`). Chờ duyệt như các file khác. Muốn đè riêng model/ngưỡng thì thêm `tiers`, `nudge`, `requireReview`; bật tính năng cho cả dự án thì thêm `routing`,
-  `showModel`. Dự án còn `.claude/nura-setup-ide.json` (tên cũ, chỉ được đọc khi chưa có file mới) → đề xuất chép
+  `showModel` (`nudge` trong file dự án: `true` là bật, dạng object chỉ đặt ngưỡng). Dự án còn `.claude/nura-setup-ide.json`
+  (tên cũ, chỉ được đọc khi chưa có file mới, không bật tắt khoá nào) → đề xuất chép
   nội dung sang `token-rules.json` và đổi file cũ thành `.bak`.
 - Phần của công cụ khác theo SETUP-PROMPTS mục 1 bước 2.
 - Dự án đã có `.claude/agents/{code-finder,architect,implementer,reviewer}.md` hoặc hook trong

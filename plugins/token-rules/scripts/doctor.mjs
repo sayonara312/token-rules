@@ -4,7 +4,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { loadSettings, legacyPlugins, installedPlugins, claudeDir, FEATURES, PROJECT_FILES } from '../lib/config.mjs';
+import { loadSettings, legacyInstalls, installedPlugins, claudeDir, FEATURES, PROJECT_FILES } from '../lib/config.mjs';
 import { loadConfig, loadRouting, routeFor, detectApp } from '../lib/routing.mjs';
 import { ownRoutingFile } from '../lib/session.mjs';
 import { rulesText } from '../lib/tools.mjs';
@@ -47,10 +47,12 @@ else add('WARN', 'bật plugin', `không thấy token-rules@token-rules trong en
   'có thể bật ở cấp dự án; nếu không thì /plugin → Installed → bật token-rules');
 
 // 4. old plugins and hand-copied skill that duplicate this one
-const legacy = legacyPlugins();
+const legacy = legacyInstalls(process.env, CWD);
+const idle = 'còn cài (không chạy ở thư mục này nên token-rules không tắt gì ở đây)';
 const old = Object.keys(installedPlugins()).flatMap((key) => {
-  if (key === legacy.nura) return [[`${key} còn hook thật: token-rules đang tắt routing/showModel/nudge`, `${uninstall(key)}, rồi node scripts/migrate.mjs --from nura (hoặc /token-rules:setup-ide user)`]];
-  if (key === legacy.sayonara) return [[`${key} còn cài: token-rules đang tắt rules/guard`, uninstall(key)]];
+  const found = legacy.find((p) => p.key === key);
+  if (found?.kind === 'nura') return [[`${key} ${found.active ? 'còn hook thật: token-rules đang tắt routing/showModel/nudge' : idle}`, `${uninstall(key)}, rồi node scripts/migrate.mjs --from nura (hoặc /token-rules:setup-ide user)`]];
+  if (found) return [[`${key} ${found.active ? 'còn cài: token-rules đang tắt rules/guard' : idle}`, uninstall(key)]];
   if (key.startsWith('nura-setup-ide@')) return [[`${key} là bản chuyển đổi, không còn làm gì`, uninstall(key)]];
   if (key.startsWith('model-selection-rule@')) return [[`${key} trùng skill token-rules:model-selection-rule`, uninstall(key)]];
   return [];
@@ -81,7 +83,8 @@ const on = (key) => (settings[key] ? 'bật' : 'tắt');
 add('OK', 'tính năng', `${Object.keys(FEATURES).map((key) => `${key}=${on(key)}`).join(' ')} · ngân sách $${settings.thresholds.budget} · context ${settings.thresholds.ctxWarn / 1e3}K`);
 
 // 7. hooks that leave a visible line actually fired in the latest transcript of this project
-const projDir = join(CLAUDE, 'projects', CWD.replace(/[:\\/.]/g, '-'));
+// Claude Code đặt tên thư mục transcript bằng cách thay mọi ký tự không phải chữ, số ASCII bằng "-".
+const projDir = join(CLAUDE, 'projects', CWD.replace(/[^A-Za-z0-9]/g, '-'));
 let transcript = null;
 if (existsSync(projDir)) {
   transcript = readdirSync(projDir).filter((f) => f.endsWith('.jsonl'))
@@ -149,7 +152,7 @@ const projectFiles = PROJECT_FILES.filter((name) => existsSync(join(CWD, '.claud
 for (const error of settings.errors) add('FAIL', 'file cấu hình', error, 'sửa JSON (hoặc xoá file); hiện đang bị bỏ qua');
 if (cfg.warning) add('WARN', 'file cấu hình', cfg.warning, 'dùng profile small, default hoặc critical');
 if (projectFiles.length === 2) add('WARN', 'file dự án', `.claude/${oldName} bị bỏ qua vì đã có .claude/${newName}`, 'chép phần còn cần sang file mới rồi xoá file cũ');
-else if (projectFiles[0] === oldName) add('OK', 'file dự án', `.claude/${oldName} (tên cũ, vẫn đọc; nên đổi thành ${newName})`);
+else if (projectFiles[0] === oldName) add('OK', 'file dự án', `.claude/${oldName} (tên cũ, vẫn đọc profile, tiers, ngưỡng nhắc; không bật, tắt khoá nào; nên đổi thành ${newName})`);
 else if (projectFiles[0]) add('OK', 'file dự án', `.claude/${newName}`);
 for (const warning of MODEL_WARNINGS) add('WARN', 'model tự khai', warning, 'sửa ~/.token-rules/models.json hoặc biến TOKEN_RULES_MODELS');
 
