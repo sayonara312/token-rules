@@ -14,6 +14,11 @@
       "name": "model-selection-rule",
       "source": "./plugins/model-selection-rule",
       "description": "Chọn model theo loại công việc và quyết định compact, clear, tạo hay xoá session"
+    },
+    {
+      "name": "be-delusional",
+      "source": "./plugins/be-delusional",
+      "description": "Skill tuỳ chọn /be-delusional: viết lại yêu cầu với mục tiêu lớn hơn một bậc rồi dừng chờ duyệt (của Dan McAteer, MIT)"
     }
   ]
 }
