@@ -62,16 +62,22 @@ công cụ đó theo `$SRC/SETUP-PROMPTS.md` mục 1 bước 2 (project) hoặc 
     Thêm `CLAUDE.md` với dòng `@AGENTS.md` nếu chưa có.
   - Dự án dùng thêm công cụ khác (Codex, Cursor… đọc AGENTS.md): chép đủ `$SRC/AGENTS.md` + mục "Dự án này". Khi đó
     plugin thấy mục "Tự chọn model" của dự án và không nạp bảng vai của nó nữa; R1/R2 vẫn nạp.
-- `.claude/nura-setup-ide.json`: hỏi người dùng chọn profile cho dự án (`small` = dự án nhỏ, tầng mạnh dùng model bậc Chuẩn · `default` ·
+- `.claude/token-rules.json`: hỏi người dùng chọn profile cho dự án (`small` = dự án nhỏ, tầng mạnh dùng model bậc Chuẩn · `default` ·
   `critical` = mọi thay đổi qua reviewer, tầng vừa/mạnh dùng model bậc Sâu), rồi tạo file `{"profile": "<đã chọn>"}` (chưa có thì tạo,
-  đã có thì chỉ cập nhật key `profile`). Chờ duyệt như các file khác. Muốn đè riêng model/ngưỡng thì thêm `tiers`, `nudge`, `requireReview`.
+  đã có thì chỉ cập nhật key `profile`). Chờ duyệt như các file khác. Muốn đè riêng model/ngưỡng thì thêm `tiers`, `nudge`, `requireReview`; bật tính năng cho cả dự án thì thêm `routing`,
+  `showModel`. Dự án còn `.claude/nura-setup-ide.json` (tên cũ, chỉ được đọc khi chưa có file mới) → đề xuất chép
+  nội dung sang `token-rules.json` và đổi file cũ thành `.bak`.
 - Phần của công cụ khác theo SETUP-PROMPTS mục 1 bước 2.
 - Dự án đã có `.claude/agents/{code-finder,architect,implementer,reviewer}.md` hoặc hook trong
   `.claude/settings*.json` từ bản cũ → đề xuất chuyển ra `.bak` (subagent dự án sẽ đè agent của plugin).
 
 ## B. Cấp user (`user`)
 
-Dọn bản chép tay cũ của Claude Code (chạy `/token-rules:doctor` trước để biết còn gì):
+Dọn bản cũ của Claude Code (chạy `/token-rules:doctor` trước để biết còn gì):
+- Người dùng từng cài `nura-setup-ide` (hỏi nếu không chắc): sau khi được duyệt, chạy
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/migrate.mjs" --from nura` — bật `routing`, `showModel`, `nudge` trong
+  `~/.token-rules/config.json`, không đè khoá đã đặt; nhắc đặt lại model ở `/plugin configure token-rules@token-rules`.
+- Plugin cũ còn cài: đưa lệnh `claude plugin uninstall <tên>@<marketplace>` cho người dùng.
 - `~/.claude/agents/{code-finder,architect,implementer,reviewer}.md` → chuyển vào backup.
 - Hook `subagent-model.mjs` / `main-model.mjs` / `model-context.mjs` trong `~/.claude/settings.json` → gỡ khỏi khối
   `hooks` (giữ hook khác); thư mục `~/.claude/hooks/` chỉ chứa 3 script đó → chuyển vào backup.
