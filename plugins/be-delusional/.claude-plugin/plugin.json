@@ -1,0 +1,14 @@
+{
+  "name": "be-delusional",
+  "version": "1.0.0",
+  "description": "Skill tuỳ chọn /be-delusional: viết lại yêu cầu với mục tiêu lớn hơn một bậc, kèm ràng buộc và cách kiểm chứng, rồi dừng chờ duyệt",
+  "author": {
+    "name": "Dan McAteer"
+  },
+  "repository": "https://github.com/DannyMac180/skills",
+  "license": "MIT",
+  "keywords": [
+    "prompts",
+    "skills"
+  ]
+}

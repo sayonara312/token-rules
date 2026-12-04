@@ -85,6 +85,22 @@ Chỉ nhắc, không chặn. Mở session mới để hook có hiệu lực. N�
 
 Muốn cài skill bằng plugin thay cho CLI `skills`: `claude plugin install model-selection-rule@token-rules` (chọn một trong hai cách).
 
+## Skill tuỳ chọn: `be-delusional`
+
+Gõ `/be-delusional <yêu cầu>`: skill viết lại yêu cầu với mục tiêu lớn hơn một bậc, kèm ràng buộc không được phá và
+cách kiểm chứng, rồi dừng chờ bạn duyệt. Không thuộc R1/R2 và không bắt buộc. Skill của Dan McAteer
+([DannyMac180/skills](https://github.com/DannyMac180/skills/tree/main/be-delusional), MIT), chép nguyên văn.
+
+Claude Code:
+
+```bash
+claude plugin marketplace add sayonara312/token-rules
+claude plugin install be-delusional@token-rules
+```
+
+Cài bằng plugin thì lệnh có tiền tố: `/be-delusional:be-delusional`. Công cụ khác: chép thư mục
+`plugins/be-delusional/skills/be-delusional/` (giữ cả `LICENSE`) vào thư mục skill ở bảng trên.
+
 ## Hook cho Codex
 
 ```bash
