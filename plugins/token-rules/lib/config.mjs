@@ -62,9 +62,14 @@ function readLayer(file) {
   }
 }
 
-export function userLayer(env = process.env) {
+export function userFile(env = process.env) {
   const home = homeOf(env);
-  return home ? readLayer(path.join(home, '.token-rules', 'config.json')) : null;
+  return home ? path.join(home, '.token-rules', 'config.json') : null;
+}
+
+export function userLayer(env = process.env) {
+  const file = userFile(env);
+  return file ? readLayer(file) : null;
 }
 
 export function projectLayer(cwd) {
@@ -84,13 +89,17 @@ export function settingsRegisters(re, env = process.env) {
 const OWN_ROOT = path.join(import.meta.dirname, '..');
 const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
+// Plugin đã cài trong Claude Code: {"tên@marketplace": [...]}; không đọc được thì rỗng.
+export function installedPlugins(env = process.env) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(claudeDir(env), 'plugins', 'installed_plugins.json'), 'utf8')).plugins ?? {};
+  } catch { return {}; }
+}
+
 // Bản cũ còn cài trong Claude Code, đọc installed_plugins.json.
 // nura: tên đầy đủ của nura-setup-ide còn hook thật (bản stub chuyển đổi không có). sayonara: token-rules cũ.
 export function legacyPlugins(env = process.env) {
-  let plugins = {};
-  try {
-    plugins = JSON.parse(fs.readFileSync(path.join(claudeDir(env), 'plugins', 'installed_plugins.json'), 'utf8')).plugins ?? {};
-  } catch { /* không có file */ }
+  const plugins = installedPlugins(env);
   const paths = (key) => [plugins[key]].flat().map((i) => i?.installPath).filter(Boolean);
   const nura = Object.keys(plugins).find((key) => key.startsWith('nura-setup-ide@')
     && paths(key).some((p) => fs.existsSync(path.join(p, 'hooks', 'model-context.mjs')))) ?? null;

@@ -11,16 +11,21 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 | | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | có | có | có | có |
-| Hook tự nạp luật đầu session | có | có (¹) | thử nghiệm (²) | app, CLI, IDE (³) |
-| Hook tự nhắc khi session đắt | có | có (¹) | không | app, CLI (³) |
+| Hook tự nạp luật đầu session | có (⁰) | có (¹) | thử nghiệm (²) | app, CLI, IDE (³) |
+| Hook tự nhắc khi session đắt | có (⁰) | có (¹) | không | app, CLI (³) |
+| Chia việc cho 4 subagent, hiện model và effort thật, nhắc tự làm (mặc định tắt) | chưa thử trong session thật (⁰) | không | không | không |
 | Đo token từ log trên máy | có | có | không | app, CLI, IDE (⁴) |
 | Quy ra tiền | có | model có giá công khai | không | model có giá công khai (⁵) |
 
-1. Đã thấy cả hai hook (đầu session, trước prompt) chạy trong session thật trên Windows: Codex CLI 0.167 alpha
+0. Bản 2.0.0 gộp ba plugin cũ thành một và viết lại hook đầu session. Mới kiểm bằng test (chạy hook thật trong tiến
+   trình con) và `claude plugin validate`, **chưa chạy lại trong session thật** ở công cụ nào: chú thích 1 và 3 dưới đây
+   là những gì đã thấy ở bản 1.x. Hook chia việc, hiện model và nhắc tự làm chuyển từ `nura-setup-ide` sang cũng chưa
+   chạy thật ở vị trí mới.
+1. (Bản 1.x) Đã thấy cả hai hook (đầu session, trước prompt) chạy trong session thật trên Windows: Codex CLI 0.167 alpha
    (với model giả chạy trên máy, bỏ qua bước trust bằng cờ chỉ dùng để thử). Chưa thử: app Codex, duyệt hook qua
    `/hooks`, và lời nhắc R2 của Codex.
 2. Viết theo tài liệu, chưa chạy thử trong Cursor.
-3. Đã thấy trong session thật trên Windows. CLI 1.5.23: nạp luật, nhắc R1 (context và tiền) và R2, không nạp khi
+3. (Bản 1.x) Đã thấy trong session thật trên Windows. CLI 1.5.23: nạp luật, nhắc R1 (context và tiền) và R2, không nạp khi
    `~/.gemini/GEMINI.md` đã có luật, không nạp lại khi mở tiếp hội thoại. App: nạp luật, nhắc R1 và R2. IDE: nạp luật;
    hook trước mỗi lượt gọi chạy và đọc được context, tiền. Lời nhắc trong IDE không ghi "có" vì hội thoại thử ở đó không
    chạm mốc nào. Việc không nạp trùng luật mới thấy ở CLI.
@@ -30,38 +35,71 @@ Bớt hao token khi làm việc với AI agent (Claude Code, Codex, Cursor, Anti
 5. Giá API công khai của Google và Anthropic. Không tính tiền: lượt mang tên gộp của chế độ ghép planner với executor, lượt mà database
    không ghi tên hiển thị của model, và lượt chỉ còn trong transcript. Không bảng giá nào nêu các tên đó.
 
-## Plugin: cài cái nào cũng được
+## Plugin
 
-Repo là một marketplace; mỗi plugin cài riêng, không cái nào bắt buộc cái nào.
+Repo là một marketplace với một plugin chính và một skill tuỳ chọn.
 
 | Plugin | Làm gì | Công cụ |
 |---|---|---|
-| `token-rules` | hook nạp R1/R2 và nhắc khi session đắt | Claude Code, Codex, Antigravity, Cursor (bảng trên) |
-| `model-selection-rule` | skill R1/R2, chọn model, quản lý session | cả bốn |
+| `token-rules` | nạp R1/R2, nhắc khi session đắt, skill `model-selection-rule`; tuỳ chọn bật chia việc cho subagent và hiện model thật ([chi tiết](plugins/token-rules/README.md)) | Claude Code, Codex, Antigravity, Cursor (bảng trên) |
 | `be-delusional` | gõ `/be-delusional <yêu cầu>`: viết lại yêu cầu với mục tiêu lớn hơn một bậc, kèm ràng buộc và cách kiểm chứng, rồi dừng chờ duyệt. Của Dan McAteer ([DannyMac180/skills](https://github.com/DannyMac180/skills/tree/main/be-delusional), MIT), chép nguyên văn | Claude Code; công cụ khác chép thư mục skill |
-| `nura-setup-ide` | chia việc theo tầng model, 4 subagent, hiện model và effort thật ([README](plugins/nura-setup-ide/README.md)) | Claude Code; mẫu cấu hình cho Codex, Cursor, Antigravity |
+
+`model-selection-rule` và `nura-setup-ide` đã gộp vào `token-rules`: hai tên đó còn trong marketplace chỉ để máy đã cài
+chuyển sang (xem [Chuyển từ bản cũ](#chuyển-từ-bản-cũ)), đừng cài mới.
 
 Claude Code:
 
 ```bash
 claude plugin marketplace add sayonara312/token-rules
-claude plugin install <tên plugin>@token-rules
+claude plugin install token-rules@token-rules
 ```
 
 Cài `be-delusional` bằng plugin thì lệnh có tiền tố: `/be-delusional:be-delusional`. Công cụ khác: chép
 `plugins/be-delusional/skills/be-delusional/` (giữ cả `LICENSE`) vào thư mục skill ở mục dưới.
 
+## Chuyển từ bản cũ
+
+Cập nhật danh sách trước: `claude plugin marketplace update token-rules`. Gỡ theo đúng tên đang cài (`claude plugin list`).
+
+| Đang cài | Làm |
+|---|---|
+| `token-rules@token-rules` bản 1.x | `claude plugin update token-rules@token-rules` |
+| `nura-setup-ide@token-rules` | `claude plugin install token-rules@token-rules`, `claude plugin uninstall nura-setup-ide@token-rules`, rồi bật lại chia việc (dưới) |
+| `model-selection-rule@token-rules` | `claude plugin install token-rules@token-rules`, `claude plugin uninstall model-selection-rule@token-rules` |
+| `token-rules@sayonara-setup` | `claude plugin uninstall token-rules@sayonara-setup`, rồi hai lệnh cài ở trên |
+| `nura-setup-ide@sayonara-setup` | `claude plugin uninstall nura-setup-ide@sayonara-setup`, hai lệnh cài ở trên, rồi bật lại chia việc (dưới) |
+| `model-selection-rule@sayonara-setup` | `claude plugin uninstall model-selection-rule@sayonara-setup`, rồi hai lệnh cài ở trên |
+
+**Bật lại chia việc** (người từng dùng `nura-setup-ide`, vì `token-rules` mặc định tắt): trong session mới gõ
+`/token-rules:setup-ide user`, hoặc chạy từ bản clone:
+
+```bash
+node plugins/token-rules/scripts/migrate.mjs --from nura
+```
+
+Lệnh ghi `routing`, `showModel`, `nudge` = `true` vào `~/.token-rules/config.json`, không đè khoá bạn đã đặt. Model theo bậc
+từng chọn ở plugin cũ phải đặt lại bằng `/plugin configure token-rules@token-rules`. Subagent đổi tên thành
+`token-rules:<vai>`. File `.claude/nura-setup-ide.json` của dự án vẫn được đọc khi chưa có `.claude/token-rules.json`.
+
+Khi bản cũ còn cài, `token-rules` tự tắt phần trùng và báo lệnh gỡ. Kiểm tra bằng `/token-rules:doctor`.
+
+Codex: cập nhật plugin rồi trust lại hook ở `/hooks` (chưa thử). Antigravity: `git pull` trong bản clone rồi chạy lại
+`agy plugin install ./token-rules/plugins/token-rules` (chưa thử với 2.0.0).
+
 ## Cài skill (mọi công cụ)
 
-Dùng CLI [`skills`](https://github.com/vercel-labs/skills) (cần Node):
+Đã cài plugin `token-rules` thì skill đi kèm, bỏ qua mục này. Muốn chỉ cài skill, dùng CLI
+[`skills`](https://github.com/vercel-labs/skills) (cần Node) và chọn `model-selection-rule`:
 
 ```bash
 npx skills add sayonara312/token-rules -g
 ```
 
-CLI sẽ hỏi cài cho công cụ nào. Cập nhật về sau: `npx skills update -g`.
+CLI sẽ hỏi cài cho công cụ nào. Cập nhật về sau: `npx skills update -g`. Chưa thử lại lệnh này sau khi skill đổi chỗ trong
+repo; danh sách nó hiện có thể gồm cả `setup-ide` và `doctor`, hai skill chỉ chạy được khi cài plugin.
 
-Hoặc chép tay `plugins/model-selection-rule/skills/model-selection-rule/SKILL.md` vào thư mục skill của công cụ:
+Hoặc chép tay cả thư mục `plugins/token-rules/skills/model-selection-rule/` (`SKILL.md` và `references/`) vào thư mục skill
+của công cụ:
 
 | Công cụ | Thư mục |
 |---|---|
@@ -75,8 +113,8 @@ Ví dụ chép cho cả bốn (bỏ bớt thư mục của công cụ không dù
 ```bash
 git clone https://github.com/sayonara312/token-rules
 for d in ~/.claude ~/.codex ~/.cursor ~/.agents; do
-  mkdir -p $d/skills/model-selection-rule
-  cp token-rules/plugins/model-selection-rule/skills/model-selection-rule/SKILL.md $d/skills/model-selection-rule/
+  mkdir -p $d/skills
+  cp -r token-rules/plugins/token-rules/skills/model-selection-rule $d/skills/
 done
 ```
 
@@ -85,9 +123,9 @@ PowerShell:
 ```powershell
 git clone https://github.com/sayonara312/token-rules
 foreach ($d in '.claude', '.codex', '.cursor', '.agents') {
-  $to = Join-Path $HOME "$d/skills/model-selection-rule"
+  $to = Join-Path $HOME "$d/skills"
   New-Item -ItemType Directory -Force $to | Out-Null
-  Copy-Item token-rules/plugins/model-selection-rule/skills/model-selection-rule/SKILL.md $to
+  Copy-Item -Recurse -Force token-rules/plugins/token-rules/skills/model-selection-rule $to
 }
 ```
 
@@ -104,8 +142,6 @@ Plugin `token-rules` nạp R1/R2 đầu mỗi session và nhắc khi session ch�
 Chỉ nhắc, không chặn. Mở session mới để hook có hiệu lực. Nếu `~/.claude/CLAUDE.md` đã có sẵn R1/R2, hoặc
 `settings.json` đã đăng ký `~/.claude/hooks/token-guard.mjs`, plugin tự bỏ phần trùng.
 
-Muốn cài skill bằng plugin thay cho CLI `skills`: `claude plugin install model-selection-rule@token-rules` (chọn một trong hai cách).
-
 ## Hook cho Codex
 
 ```bash
@@ -113,7 +149,9 @@ codex plugin marketplace add sayonara312/token-rules
 codex plugin add token-rules@token-rules
 ```
 
-Codex bỏ qua hook chưa được duyệt: mở `/hooks` (hoặc Settings > Hooks trong app) và trust hai hook của plugin.
+Codex bỏ qua hook chưa được duyệt: mở `/hooks` (hoặc Settings > Hooks trong app) và trust các hook của plugin.
+Codex dùng chung file hook với Claude Code; hook chỉ dành cho Claude Code (chia việc, hiện model) trả `{}` trong Codex
+(kiểm bằng test, chưa thử trong Codex thật).
 Nếu `~/.codex/AGENTS.md` đã có R1/R2 thì plugin không nạp lại.
 
 ## Hook cho Antigravity
@@ -135,23 +173,38 @@ Antigravity dùng `hooks.json` ở gốc plugin. Nếu `~/.gemini/GEMINI.md`, `~
 ## Cursor
 
 Chỉ nạp luật đầu session; Cursor không cho hook chèn lời nhắc trước mỗi prompt, và log trên máy không ghi token.
-Chép `plugins/token-rules` vào `~/.cursor/plugins/local/token-rules` (chưa chạy thử). Tài liệu Cursor có ghi nhận lỗi
-mất context của `sessionStart` ở tin đầu, nên cách chắc hơn là dán nội dung
-[`rules-generic.md`](plugins/token-rules/rules-generic.md) vào `AGENTS.md` hoặc User Rules (thay hai chỗ `{{…}}`).
+Chép `plugins/token-rules` vào `~/.cursor/plugins/local/token-rules` (chưa chạy thử). Theo tài liệu Cursor, thư mục
+`agents/` của plugin cũng được tự nhận; 4 subagent đó viết cho Claude Code, chưa thử trong Cursor. Tài liệu Cursor có ghi
+nhận lỗi mất context của `sessionStart` ở tin đầu, nên cách chắc hơn là dán mục "Hai quy tắc cốt lõi" của
+[`SKILL.md`](plugins/token-rules/skills/model-selection-rule/SKILL.md) vào `AGENTS.md` hoặc User Rules.
 Nếu đã cài plugin cho Claude Code, Cursor có thể tự nhập hook đó: đừng cài thêm lần nữa.
 
-## Đổi mốc nhắc
+## Cấu hình
 
-| Biến môi trường | Mặc định | Ý nghĩa |
-|---|---|---|
-| `TOKEN_RULES_BUDGET` | `10` | Ngân sách mỗi session (USD quy đổi giá API); nhắc mỗi khi thêm một lần ngân sách |
-| `TOKEN_RULES_CTX_WARN` | `150K` | Context bắt đầu nhắc |
-| `TOKEN_RULES_CTX_HARD` | `250K` | Context nhắc lần hai |
+Lớp sau đè lớp trước: mặc định → `~/.token-rules/config.json` → biến môi trường → userConfig của plugin
+(`/plugin configure token-rules@token-rules`, `auto` = không đặt) → `<dự án>/.claude/token-rules.json`.
+Giá trị không hiểu được thì bỏ qua.
 
-Đặt thành biến môi trường của công cụ; với Claude Code là trong `~/.claude/settings.json`:
+| Khoá | Mặc định | Ý nghĩa | Biến môi trường | userConfig |
+|---|---|---|---|---|
+| `rules` | bật | nạp R1/R2 đầu session | `TOKEN_RULES_RULES` | `rules` |
+| `guard` | bật | nhắc khi session đắt | `TOKEN_RULES_GUARD` | `guard` |
+| `routing` | tắt | khối "Giao việc", gợi ý bậc và effort theo prompt (chỉ Claude Code) | `TOKEN_RULES_ROUTING` | `routing` |
+| `showModel` | tắt | dòng `↳` model, effort thật sau mỗi lượt và mỗi subagent (chỉ Claude Code) | `TOKEN_RULES_SHOW_MODEL` | `show_model` |
+| `nudge` | tắt | nhắc khi model đắt tự sửa, tự tìm quá nhiều (chỉ Claude Code); nhận cả `{"maxSelfEdits": 3, "maxSelfSearches": 8}` | `TOKEN_RULES_NUDGE` | `nudge` |
+| `budget` | `10` | ngân sách mỗi session (USD quy đổi giá API); nhắc mỗi khi thêm một lần ngân sách | `TOKEN_RULES_BUDGET` | |
+| `ctxWarn` | `150K` | context bắt đầu nhắc | `TOKEN_RULES_CTX_WARN` | |
+| `ctxHard` | `250K` | context nhắc lần hai | `TOKEN_RULES_CTX_HARD` | |
+| `profile` | `default` | `small` · `default` · `critical` (bậc, ngưỡng nhắc, effort; `critical` bắt buộc reviewer) | | |
+| `tiers` | theo `models.json` | model của từng bậc: `{"light": …, "standard": …, "deep": …, "top": …}`, giá trị là tên model hoặc tên bậc. Khoá cũ `cheap` / `mid` / `strong` vẫn hiểu | | `model_cheap`, `model_mid`, `model_strong` |
+| `requireReview` | theo profile | đổi code phải qua reviewer | | |
+| `effortDefaults` | theo profile | `{"implementer": "low"}`: effort mặc định của từng vai | | |
+
+`profile`, `tiers`, `requireReview`, `effortDefaults` chỉ có tác dụng với phần chia việc và đặt trong file JSON. Antigravity
+không đưa thư mục dự án cho hook nên không đọc file của dự án.
 
 ```json
-{ "env": { "TOKEN_RULES_BUDGET": "20", "TOKEN_RULES_CTX_WARN": "200K" } }
+{ "budget": 20, "ctxWarn": "200K", "routing": true }
 ```
 
 ## Model mới
@@ -190,7 +243,9 @@ Giới hạn:
   thì model thành "chưa biết" cho tới khi được khai.
 - Model tham chiếu để tính phần chênh của R2 (`claude.reference`) không tự chuyển sang bản mới.
 - Cách tính tiền (hệ số ghi cache, phụ thu context dài của Codex) nằm trong code: công cụ đổi cách tính thì phải sửa code.
-- Mô tả plugin và bảng trong skill `model-selection-rule` là chữ tĩnh, không đọc phần tự khai.
+- Mô tả plugin và bảng trong skill `model-selection-rule` là chữ tĩnh (sinh từ `models.json` khi phát hành), không đọc
+  phần tự khai.
+- Khi bật chia việc, họ Claude tự khai đứng đầu một bậc cũng là tên model được gợi ý cho subagent của bậc đó.
 
 ## Tự đo trước khi tin
 
@@ -225,8 +280,14 @@ model chưa có trong bảng thì không được tính tiền (hook vẫn nhắ
 ## Phát triển
 
 ```bash
+node plugins/token-rules/scripts/build.mjs        # sau khi sửa rules/source.md, models.json hoặc config/routing.json
 node --test "plugins/token-rules/tests/*.test.mjs"
+claude plugin validate .
+claude plugin validate ./plugins/token-rules
 ```
+
+Phát hành: tăng `version` trong các `plugin.json` của `plugins/token-rules`, commit, push; trên máy dùng:
+`claude plugin marketplace update token-rules` rồi `claude plugin update token-rules@token-rules`.
 
 ## License
 
