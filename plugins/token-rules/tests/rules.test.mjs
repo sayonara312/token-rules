@@ -16,7 +16,7 @@ const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: tr
 const bytes = (text) => Buffer.byteLength(text);
 
 const SKILL = 'skills/model-selection-rule/SKILL.md';
-const GENERATED = [SKILL, 'skills/model-selection-rule/references/models.md', 'skills/model-selection-rule/references/tools.md', 'skills/setup-ide/template/AGENTS.md'];
+const GENERATED = [SKILL, 'skills/model-selection-rule/references/models.md', 'skills/model-selection-rule/references/tools.md', 'skills/setup-ide/template/AGENTS.md', 'skills/setup-ide/template/.agents/rules/agents.md'];
 
 test('file sinh khớp từng byte với rules/source.md, models.json và routing.json', () => {
   const out = build();

@@ -1,7 +1,7 @@
 # Subagent Codex. Kiểm tra tên model hiện có: codex → /model
 name = "reviewer"
 description = "Review thay đổi trước khi merge — tìm bug, lỗi logic, rủi ro bảo mật, lệch kiến trúc."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-astra"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """

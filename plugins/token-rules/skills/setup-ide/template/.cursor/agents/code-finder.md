@@ -1,7 +1,7 @@
 ---
 name: code-finder
 description: Tìm vị trí code, đọc log, chạy test và tóm tắt lỗi. Dùng khi cần tra cứu nhanh, KHÔNG sửa code.
-model: composer-2.5[fast=false]  # rẻ: Composer nằm trong pool của gói; kiểm tra ID ở Settings > Models
+model: composer-2.5[fast=false]  # bậc Nhẹ: Composer nằm trong pool của gói; kiểm tra ID ở Settings > Models
 ---
 Bạn là trợ lý tra cứu. Nhiệm vụ: tìm đúng chỗ và báo cáo ngắn.
 

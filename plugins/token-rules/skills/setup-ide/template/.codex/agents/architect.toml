@@ -1,7 +1,7 @@
 # Subagent Codex. Kiểm tra tên model hiện có: codex → /model
 name = "architect"
 description = "Lên plan, chọn kiến trúc, chia việc, debug lỗi khó (nhiều file, nguyên nhân chưa rõ). Gọi khi task cần phán đoán, không phải để code."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-astra"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """

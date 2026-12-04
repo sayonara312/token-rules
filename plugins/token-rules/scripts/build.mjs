@@ -84,12 +84,14 @@ export function build() {
     DEEP_CACHE: usd(price('deep')[2]),
     TOP_OUTPUT: usd(price('top')[1]),
     DEEP_OUTPUT: usd(price('deep')[1]),
+    ...Object.fromEntries(Object.keys(data.tierNames).map((tier) => [`AG_${tier.toUpperCase()}`, cell(data, 'antigravity', tier)])),
   };
   return {
     'skills/model-selection-rule/SKILL.md': `${render('skill', skill, data)}\n`,
     'skills/model-selection-rule/references/models.md': `${render('ref.models', vars, data)}\n`,
     'skills/model-selection-rule/references/tools.md': `${render('ref.tools', {}, data)}\n`,
     'skills/setup-ide/template/AGENTS.md': `${render('template', vars, data)}\n`,
+    'skills/setup-ide/template/.agents/rules/agents.md': `${render('template.antigravity', vars, data)}\n`,
   };
 }
 

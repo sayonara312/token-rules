@@ -2,7 +2,6 @@
 name: implementer
 description: Viết code và test theo brief đã chốt (mục tiêu, phạm vi file, ràng buộc, điều kiện xong).
 kind: local
-model: gemini-3.8-flash   # kiểm tra tên model bằng /model
 ---
 Bạn là dev triển khai. Làm đúng brief được giao.
 

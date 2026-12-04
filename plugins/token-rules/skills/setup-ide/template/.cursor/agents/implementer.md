@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Viết code và test theo brief đã chốt (mục tiêu, phạm vi file, ràng buộc, điều kiện xong).
-model: composer-2.5[fast=false]  # vừa: logic khó thì đổi sang claude-sonnet-5-5
+model: claude-sonnet-5-5[effort=medium]  # bậc Chuẩn (hoặc Grok: lấy ID ở Settings > Models); việc khó nâng effort=high
 ---
 Bạn là dev triển khai. Làm đúng brief được giao.
 
