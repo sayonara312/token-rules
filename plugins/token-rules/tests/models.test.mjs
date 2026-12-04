@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { loadModels, MODELS, TOOLS, familyOf, r2Pattern, isUnknown } from '../lib/models.mjs';
 import { audit, report as auditReport } from '../lib/audit.mjs';
 import { report as usageReport } from '../lib/usage.mjs';
+import { build } from '../scripts/build.mjs';
 
 const root = path.join(import.meta.dirname, '..');
 const repo = path.join(root, '..', '..');
@@ -140,24 +141,43 @@ test('the R2 pattern and familyOf agree on every family and tool', () => {
   assert.equal(isUnknown('claude', 'claude-opus-5-5'), false);
 });
 
-test('no model family name outside models.json, the skill and the tests', () => {
+// Tên model chỉ được nằm ở: models.json, test, frontmatter "model:" của agent, "options" của userConfig,
+// cấu hình riêng của từng công cụ trong bộ mẫu, và file sinh có header (scripts/build.mjs).
+test('no model family name outside the places that must carry it', () => {
   const names = [...new Set([...Object.keys(MODELS.names), ...TOOLS.flatMap((t) => Object.keys(MODELS[t].families))])];
   const re = new RegExp(`(?<![\\p{L}])(${names.join('|')})(?![\\p{L}])`, 'iu');
-  // Phần dời từ nura-setup-ide còn khai model theo tầng trong cấu hình, agent, hook và bộ mẫu của nó (tạm miễn);
-  // bản stub còn lại của plugin cũ cũng vậy.
-  const moved = [
-    'agents/', 'config/routing\\.json$', 'lib/routing\\.mjs$', '\\.claude-plugin/plugin\\.json$', 'scripts/doctor\\.mjs$',
-    'hooks/(main-model|model-context|subagent-model|tool-counter)\\.mjs$', 'skills/setup-ide/template/',
-    // Sinh từ models.json và config/routing.json bằng scripts/build.mjs.
-    'skills/model-selection-rule/references/',
-  ].join('|');
-  const allowed = new RegExp(`(^|/)(models\\.json$|SKILL\\.md$|tests/)|^plugins/nura-setup-ide/|^plugins/token-rules/(${moved})`);
+  const generated = Object.entries(build()).filter(([, text]) => /<!--[^\n]*[Ss]inh từ/.test(text)).map(([rel]) => `plugins/token-rules/${rel}`);
+  assert.equal(generated.length, Object.keys(build()).length, 'file sinh nào cũng có header');
+  const allowedFile = new RegExp([
+    '^plugins/token-rules/models\\.json$', '(^|/)tests/',
+    '^plugins/token-rules/skills/setup-ide/template/\\.(agents|codex|cursor|gemini|github|windsurf)/',
+    // Tạm: bộ mẫu chưa rút gọn và plugin cũ chưa thành bản chuyển đổi.
+    '^plugins/token-rules/skills/setup-ide/template/(README|SETUP-PROMPTS|CLAUDE)\\.md$', '^plugins/nura-setup-ide/',
+  ].join('|'));
+  const allowedLine = [
+    [/^plugins\/token-rules\/agents\/[\w-]+\.md$/, /^model: [a-z]+\r?$/],
+    [/^plugins\/token-rules\/\.claude-plugin\/plugin\.json$/, /^\s*"options": \[[^\]]*\],?\r?$/],
+  ];
   const skip = new Set(['.git', '.claude', 'node_modules']);
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !skip.has(e.name))
     .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
-  const hits = walk(repo).map((f) => path.relative(repo, f).replaceAll('\\', '/')).filter((f) => !allowed.test(f))
-    .flatMap((f) => fs.readFileSync(path.join(repo, f), 'utf8').split('\n').flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}: ${l.trim()}`] : [])));
+  const hits = walk(repo).map((f) => path.relative(repo, f).replaceAll('\\', '/'))
+    .filter((f) => !allowedFile.test(f) && !generated.includes(f))
+    .flatMap((f) => fs.readFileSync(path.join(repo, f), 'utf8').split('\n').flatMap((l, i) =>
+      (re.test(l) && !allowedLine.some(([name, line]) => name.test(f) && line.test(l)) ? [`${f}:${i + 1}: ${l.trim()}`] : [])));
   assert.deepEqual(hits, []);
+});
+
+test('routing.json chỉ ghi bậc có trong models.json, không ghi tên model', () => {
+  const routing = JSON.parse(fs.readFileSync(path.join(root, 'config', 'routing.json'), 'utf8'));
+  const tiers = Object.keys(MODELS.tierNames);
+  const used = [
+    ...Object.values(routing.profiles).flatMap((p) => Object.entries(p.tiers ?? {}).flat()),
+    ...Object.values(routing.taskRouting).flatMap((a) => [a.default.tier, a.minTier ?? a.default.tier, ...a.rules.map((r) => r.tier)]),
+    ...routing.expensiveMainTiers,
+  ];
+  for (const t of used) assert.ok(tiers.includes(t), t);
+  for (const k of Object.keys(routing.taskKeywords)) assert.ok([...tiers, 'exclude'].includes(k), k);
 });
 
 // Hai bảng nằm ở references/models.md của skill, sinh từ models.json.

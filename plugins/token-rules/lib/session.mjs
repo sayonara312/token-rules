@@ -52,7 +52,7 @@ export function routingSection(cwd, env = process.env) {
     : 'luật: ~/.claude/CLAUDE.md';
   const version = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8')).version;
   const { tiers } = config;
-  let status = `token-rules ${version} · node ${process.version} · ${rulesFrom} · app: ${app} · profile: ${config.profile} (${config.sources.profile}) · rẻ=${tiers.cheap} vừa=${tiers.mid} mạnh=${tiers.strong}`;
+  let status = `token-rules ${version} · node ${process.version} · ${rulesFrom} · app: ${app} · profile: ${config.profile} (${config.sources.profile}) · rẻ=${tiers.light} vừa=${tiers.standard} mạnh=${tiers.deep}`;
   if (config.warning) status += ` · ⚠ ${config.warning}`;
   return { context: lines.join('\n'), status };
 }

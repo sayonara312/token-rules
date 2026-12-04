@@ -7,12 +7,15 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { userLayer, projectLayer } from './config.mjs';
+import { MODELS, familyOf, defaultFamily } from './models.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-const TIERS = ['cheap', 'mid', 'strong'];
+// Bậc theo models.json, thấp → cao. routing.json chỉ ghi bậc, tên model tra lúc chạy.
+const TIERS = Object.keys(MODELS.tierNames);
+// Tên cũ của ba bậc đầu, còn trong userConfig (model_*) và "tiers" của file cấu hình đã viết.
+const OLD_TIER = { light: 'cheap', standard: 'mid', deep: 'strong' };
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']; // ascending
 const EFFORT_AGENTS = ['code-finder', 'implementer', 'architect', 'reviewer'];
-const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable'];
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
 let routingCache = null;
@@ -21,12 +24,16 @@ export function loadRouting() {
   return routingCache;
 }
 
+// Tên bậc → họ model đứng đầu bậc đó trong models.json; giá trị khác là model người dùng chọn, giữ nguyên.
+export const modelFor = (value) => (TIERS.includes(value) ? defaultFamily('claude', value)?.key ?? value : value);
+const models = (tiers) => Object.fromEntries(Object.entries(tiers).map(([slot, value]) => [slot, modelFor(value)]));
+
 // Preset = default profile with the named profile layered on top.
 function preset(routing, name) {
   const base = routing.profiles.default;
   const p = routing.profiles[name] || {};
   return {
-    tiers: { ...base.tiers, ...(p.tiers || {}) },
+    tiers: models({ ...base.tiers, ...(p.tiers || {}) }),
     nudge: { ...base.nudge, ...(p.nudge || {}) },
     requireReview: p.requireReview ?? base.requireReview ?? false,
     effortDefaults: { ...(base.effortDefaults || {}), ...(p.effortDefaults || {}) },
@@ -46,7 +53,7 @@ function applyEfforts(into, from) {
 export function loadConfig(cwd, env = process.env) {
   const routing = loadRouting();
   const cfg = preset(routing, 'default');
-  const sources = { profile: 'mặc định', cheap: 'mặc định', mid: 'mặc định', strong: 'mặc định', effort: 'mặc định' };
+  const sources = Object.fromEntries(['profile', ...TIERS, 'effort'].map((key) => [key, 'mặc định']));
   const effortDefaults = {};
   for (const a of EFFORT_AGENTS) effortDefaults[a] = routing.taskRouting?.[a]?.default?.effort;
   applyEfforts(effortDefaults, cfg.effortDefaults);
@@ -71,7 +78,9 @@ export function loadConfig(cwd, env = process.env) {
     }
     if (data.tiers && typeof data.tiers === 'object') {
       for (const t of TIERS) {
-        if (typeof data.tiers[t] === 'string' && data.tiers[t].trim()) { cfg.tiers[t] = data.tiers[t].trim(); sources[t] = source; }
+        // Khoá theo tên bậc thắng khoá tên cũ.
+        const v = [data.tiers[t], data.tiers[OLD_TIER[t]]].find((x) => typeof x === 'string' && x.trim());
+        if (v) { cfg.tiers[t] = modelFor(v.trim()); sources[t] = source; }
       }
     }
     if (data.nudge && typeof data.nudge === 'object') {
@@ -87,9 +96,9 @@ export function loadConfig(cwd, env = process.env) {
   if (user) apply(user.data, 'máy');
 
   // userConfig of this machine (plugin option env vars); "auto" = not set
-  for (const t of TIERS) {
-    const v = (env[`CLAUDE_PLUGIN_OPTION_MODEL_${t.toUpperCase()}`] || '').trim();
-    if (v && v !== 'auto') { cfg.tiers[t] = v; sources[t] = 'máy'; }
+  for (const [t, old] of Object.entries(OLD_TIER)) {
+    const v = (env[`CLAUDE_PLUGIN_OPTION_MODEL_${old.toUpperCase()}`] || '').trim();
+    if (v && v !== 'auto') { cfg.tiers[t] = modelFor(v); sources[t] = 'máy'; }
   }
 
   const project = projectLayer(cwd);
@@ -102,10 +111,12 @@ export function loadConfig(cwd, env = process.env) {
   return out;
 }
 
-export function modelFamily(id) {
-  const s = String(id || '').toLowerCase();
-  return FAMILIES.find((f) => s.includes(f)) || id;
-}
+const familyIn = (id) => familyOf('claude', String(id || '').toLowerCase());
+
+export const modelFamily = (id) => familyIn(id)?.key ?? id;
+export const tierOfModel = (id) => familyIn(id)?.tier ?? null;
+// Model phiên chính đủ đắt để nhắc giao việc.
+export const isExpensive = (model, routing = loadRouting()) => routing.expensiveMainTiers.includes(tierOfModel(model));
 
 export function detectApp(env = process.env) {
   if (env.CLAUDE_CODE_REMOTE === 'true') return 'cloud';
@@ -148,19 +159,19 @@ export function excludedBy(text, keywords) {
 }
 
 // Tier of the prompt + the keyword that decided it -> { tier, keyword } | null. Whole word, case-insensitive.
-// strong wins outright; cheap is ignored when an exclude phrase matches; mid and cheap both matching is
+// deep wins outright; light is ignored when an exclude phrase matches; standard and light both matching is
 // ambiguous -> null (no hint).
 export function classifyDetail(text, keywords) {
   const t = norm(text);
   if (!t || !keywords) return null;
   const first = (tier) => (keywords[tier] || []).find((kw) => matchWord(t, kw));
-  const strong = first('strong');
-  if (strong) return { tier: 'strong', keyword: strong };
-  const mid = first('mid');
-  const cheap = excludedBy(text, keywords) ? undefined : first('cheap');
-  if (mid && cheap) return null;
-  if (mid) return { tier: 'mid', keyword: mid };
-  if (cheap) return { tier: 'cheap', keyword: cheap };
+  const deep = first('deep');
+  if (deep) return { tier: 'deep', keyword: deep };
+  const standard = first('standard');
+  const light = excludedBy(text, keywords) ? undefined : first('light');
+  if (standard && light) return null;
+  if (standard) return { tier: 'standard', keyword: standard };
+  if (light) return { tier: 'light', keyword: light };
   return null;
 }
 
@@ -173,14 +184,14 @@ const rank = (arr, v) => arr.indexOf(v);
 // Route one subagent call by task text -> { tier, model, effort, reason }.
 // Start from the agent's default {tier, effort} (effort default overridable by profile/project effortDefaults);
 // every rule whose keyword list matches (whole word, case-insensitive) is a candidate and the heaviest one wins
-// (higher effort first, then higher tier; ties keep the first). A rule may carry a concrete `model`
-// (e.g. "fable"), otherwise model = cfg.tiers[tier] so profile/userConfig/project still decide the real model.
+// (higher effort first, then higher tier; ties keep the first). A rule may carry its own `model`,
+// otherwise model = cfg.tiers[tier] so profile/userConfig/project still decide the real model.
 export function routeFor(agent, text, cfg, routing = loadRouting()) {
   const spec = routing.taskRouting?.[agent];
   if (!spec) return null;
-  const tiers = cfg?.tiers || routing.profiles.default.tiers;
+  const tiers = cfg?.tiers || preset(routing, 'default').tiers;
   const defEffort = [cfg?.effortDefaults?.[agent], spec.default?.effort].find((l) => EFFORT_LEVELS.includes(l));
-  const defTier = TIERS.includes(spec.default?.tier) ? spec.default.tier : 'mid';
+  const defTier = TIERS.includes(spec.default?.tier) ? spec.default.tier : 'standard';
   let best = { tier: defTier, effort: defEffort, model: null, reason: 'mặc định' };
   const t = String(text || '').normalize('NFC').toLowerCase();
   if (t) {
@@ -194,7 +205,7 @@ export function routeFor(agent, text, cfg, routing = loadRouting()) {
       if (score > bestScore) { bestScore = score; best = { tier, effort, model: rule.model || null, reason: `khớp: "${kw}"` }; }
     }
   }
-  // minTier: this agent is never routed below it (reviewer never goes to the cheap tier).
+  // minTier: this agent is never routed below it (reviewer never goes to the light tier).
   const tier = TIERS.includes(spec.minTier) && rank(TIERS, best.tier) < rank(TIERS, spec.minTier) ? spec.minTier : best.tier;
   return { tier, model: (tier === best.tier && best.model) || tiers[tier], effort: best.effort, reason: best.reason };
 }

@@ -15,7 +15,7 @@ function blocks() {
 }
 
 export const nameOf = (data, key) => data.names[key] ?? key[0].toUpperCase() + key.slice(1);
-const keyFor = (data, tool, tier) => Object.entries(data[tool].families).find(([, t]) => t === tier)?.[0] ?? null;
+export const keyFor = (data, tool, tier) => Object.entries(data[tool].families).find(([, t]) => t === tier)?.[0] ?? null;
 
 export const nameFor = (tool, tier, data = MODELS) => {
   const key = keyFor(data, tool, tier);

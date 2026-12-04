@@ -1,19 +1,20 @@
 // UserPromptSubmit hook: tell the main model which model and effort this session is running,
 // so the "→ [...]" line can state them. Reads the last assistant entry in the session transcript
 // (message.model + perTurnEffort/effort). First turn of a session has none yet → says so.
-// Also classifies the prompt (strong/mid/cheap keywords in config/routing.json) and, when the main model
+// Also classifies the prompt (deep/standard/light keywords in config/routing.json) and, when the main model
 // does not match the tier, adds a "Gợi ý tầng" line with the model + effort from routeFor (config/routing.json
-// taskRouting). Without a tier hint, a non-default route (e.g. "đổi tên" -> haiku, effort low) adds a "Gợi ý effort" line.
+// taskRouting). Without a tier hint, a non-default route (e.g. "đổi tên" -> light tier, effort low) adds a "Gợi ý effort" line.
 // Reminder only.
 // Never blocks the prompt; on any problem it adds nothing and exits 0.
 import { readFileSync } from 'node:fs';
-import { loadConfig, loadRouting, modelFamily, classifyDetail, excludedBy, routeFor } from '../lib/routing.mjs';
+import { loadConfig, loadRouting, isExpensive, tierOfModel, classifyDetail, excludedBy, routeFor } from '../lib/routing.mjs';
 import { claudeFeature } from '../lib/tools.mjs';
+import { MODELS } from '../lib/models.mjs';
 
-const TIER_LABEL = { cheap: 'rẻ', mid: 'vừa' };
-const TIER_AGENT = { cheap: 'code-finder', mid: 'implementer' };
+const TIER_LABEL = { light: 'rẻ', standard: 'vừa' };
+const TIER_AGENT = { light: 'code-finder', standard: 'implementer' };
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const TIERS = ['cheap', 'mid', 'strong'];
+const TIERS = Object.keys(MODELS.tierNames);
 const label = (r) => `${r.model}, effort ${r.effort}`;
 
 function tierHint(input, model) {
@@ -21,13 +22,12 @@ function tierHint(input, model) {
   const found = classifyDetail(input.prompt, routing.taskKeywords);
   if (!found) return null;
   const { tier, keyword } = found;
-  const family = modelFamily(model);
   const cfg = loadConfig(input.cwd);
-  if (routing.expensiveMainModels.includes(family) && (tier === 'cheap' || tier === 'mid')) {
+  if (isExpensive(model, routing) && TIER_AGENT[tier]) {
     const agent = TIER_AGENT[tier];
     return `Gợi ý tầng: việc này thuộc tầng ${TIER_LABEL[tier]} (khớp: "${keyword}") → giao \`token-rules:${agent}\` (${label(routeFor(agent, input.prompt, cfg, routing))}), đừng tự làm bằng ${model}.`;
   }
-  if ((family === 'sonnet' || family === 'haiku') && tier === 'strong') {
+  if (['light', 'standard'].includes(tierOfModel(model)) && tier === 'deep') {
     const a = routeFor('architect', input.prompt, cfg, routing);
     const r = routeFor('reviewer', input.prompt, cfg, routing);
     const who = label(a) === label(r)
@@ -50,8 +50,8 @@ function effortHint(input) {
   // A prompt about reviewing goes to reviewer first, even when its keywords are "strong" ones like "bảo mật".
   const isReview = /(?<![\p{L}])(review|duyệt|kiểm tra code|audit)(?![\p{L}])/iu.test(String(input.prompt || ''));
   const strongOrder = isReview ? ['reviewer', 'architect'] : ['architect', 'reviewer'];
-  const agents = tier === 'cheap' ? ['code-finder'] : tier === 'mid' ? ['implementer']
-    : tier === 'strong' ? strongOrder
+  const agents = tier === 'light' ? ['code-finder'] : tier === 'standard' ? ['implementer']
+    : tier === 'deep' ? strongOrder
     : isReview ? ['reviewer', 'implementer', 'architect'] : ['implementer', 'reviewer', 'architect'];
   const cfg = loadConfig(input.cwd);
   for (const agent of agents) {

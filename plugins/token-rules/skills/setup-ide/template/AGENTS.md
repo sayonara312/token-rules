@@ -1,3 +1,4 @@
+<!-- Mẫu sinh từ plugin token-rules (rules/source.md và models.json). -->
 # Quy tắc làm việc cho AI agent
 
 > File gốc dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, Copilot, Windsurf, Gemini CLI, Antigravity). Phần quy tắc chung chỉ sửa ở đây; model cụ thể theo tài khoản đặt trong file riêng của từng công cụ.

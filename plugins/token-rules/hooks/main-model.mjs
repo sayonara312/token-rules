@@ -4,7 +4,7 @@
 // If this turn's per-turn state (written by tool-counter.mjs) shows an expensive main model over the
 // self-work threshold without delegating, appends a warning. Display only: never blocks; on any problem it says so and exits 0.
 import { readFileSync } from 'node:fs';
-import { loadConfig, loadRouting, modelFamily, lastMainModel, readTurnState, overThreshold } from '../lib/routing.mjs';
+import { loadConfig, isExpensive, lastMainModel, readTurnState, overThreshold } from '../lib/routing.mjs';
 import { claudeFeature } from '../lib/tools.mjs';
 
 function isRealUserMessage(entry) {
@@ -46,7 +46,7 @@ function selfWorkWarning(input) {
     const state = readTurnState(input.session_id);
     if (!state || state.prompt_id !== input.prompt_id || state.delegated) return '';
     const model = lastMainModel(input.transcript_path);
-    if (!model || !loadRouting().expensiveMainModels.includes(modelFamily(model))) return '';
+    if (!model || !isExpensive(model)) return '';
     const over = overThreshold(state, loadConfig(input.cwd));
     let out = '';
     if (over.edit) out += ` · ⚠ ${model} tự sửa ${state.edits.length} file`;
