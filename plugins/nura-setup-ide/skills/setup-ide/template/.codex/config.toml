@@ -1,0 +1,15 @@
+# Cấu hình Codex cho project. Lưu ý: một số key (model_provider, profile, notify)
+# chỉ đặt được ở ~/.codex/config.toml, không đặt trong file project này.
+#
+# Thứ tự dự phòng theo tầng (Codex không tự đổi; khi model báo hết hạn mức thì đổi tay bằng /model):
+#   mạnh  (architect, reviewer): gpt-6.1-sol high   → gpt-6-sol high    → gpt-5.6-sol high
+#   vừa   (implementer, chat):   gpt-6.1-sol medium → gpt-6.1-terra     → gpt-5.6-terra
+#   rẻ    (code-finder):         gpt-6-luna low     → gpt-5.6-luna low
+#   việc cực khó (audit lớn, bug đã qua architect/reviewer chưa ra): gpt-6.1-sol effort xhigh — báo người dùng trước
+# Gói Plus: hạ architect/reviewer xuống effort medium trong .codex/agents/*.toml.
+
+model = "gpt-6.1-sol"            # model cho session chính — kiểm tra bằng /model
+model_reasoning_effort = "medium"
+
+[agents]
+max_threads = 3                  # tối đa 3 subagent chạy song song

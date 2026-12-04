@@ -1,0 +1,19 @@
+---
+description: Quy tắc phân tầng model, chia việc và báo cáo cho agent
+alwaysApply: true
+---
+Tuân theo toàn bộ quy tắc trong @AGENTS.md ở thư mục gốc.
+
+Riêng cho Cursor:
+- Subagent nằm trong `.cursor/agents/`: code-finder, architect, implementer, reviewer.
+- Model theo tầng, kèm thứ tự dự phòng. Model số 1 nằm trong file agent; khi model báo hết quota/bị chặn,
+  ghi ở đầu câu trả lời `→ Nên đổi sang [model kế tiếp]: lý do` và chờ người dùng đổi.
+  | Subagent | Thứ tự |
+  |---|---|
+  | code-finder | `composer-2.5[fast=false]` → `claude-haiku-5-5` → `gpt-5.6-luna` |
+  | implementer | `composer-2.5[fast=false]` → `claude-sonnet-5-5` (cũng dùng khi logic/thuật toán khó) → `gpt-5.6-terra` |
+  | architect, reviewer | `claude-opus-5-5[effort=high]` → `gpt-5.6-sol` → Gemini 4 Argon |
+  | Việc cực khó (audit lớn, bug đã qua architect/reviewer chưa ra) | `claude-fable-5-1` — đắt, báo người dùng trước |
+  | Chat chính | Composer 2.5 → Auto |
+- Composer 2.5 nằm trong pool dùng chung của gói; bản Fast đắt gấp ~6 lần — luôn ghi `[fast=false]`.
+- Chạy nhiều agent song song: mỗi agent một worktree.
