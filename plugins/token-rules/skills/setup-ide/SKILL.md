@@ -16,10 +16,10 @@ Cài plugin là đủ, không cần chép gì:
 - **Luật**: hook `SessionStart` nạp `$SRC/AGENTS.md` + `${CLAUDE_PLUGIN_ROOT}/rules/claude-code.md` vào mỗi session.
   Nếu dự án hoặc `~/.claude/CLAUDE.md` đã có bản luật riêng (có mục "## Tự chọn model") thì plugin không nạp
   AGENTS.md, chỉ nạp phần Claude Code.
-- **Subagent**: `nura-setup-ide:code-finder` / `:architect` / `:implementer` / `:reviewer`.
+- **Subagent**: `token-rules:code-finder` / `:architect` / `:implementer` / `:reviewer`.
 - **Hook** hiện model + effort: SubagentStop, UserPromptSubmit, Stop; PostToolUse nhắc giao subagent khi model đắt tự làm quá nhiều.
-- **Model theo tầng**: `userConfig` (`/plugin configure nura-setup-ide@token-rules`).
-- Kiểm tra: `/nura-setup-ide:doctor`.
+- **Model theo tầng**: `userConfig` (`/plugin configure token-rules@token-rules`).
+- Kiểm tra: `/token-rules:doctor`.
 
 Vì vậy skill này **không** chép `.claude/agents/`, `.claude/hooks/`, `.claude/settings.local.json` hay luật chung vào
 `CLAUDE.md` cho Claude Code — làm vậy sẽ thành 2 bản (hook hiện 2 lần, sửa luật trong plugin không có tác dụng).
@@ -71,12 +71,12 @@ công cụ đó theo `$SRC/SETUP-PROMPTS.md` mục 1 bước 2 (project) hoặc 
 
 ## B. Cấp user (`user`)
 
-Dọn bản chép tay cũ của Claude Code (chạy `/nura-setup-ide:doctor` trước để biết còn gì):
+Dọn bản chép tay cũ của Claude Code (chạy `/token-rules:doctor` trước để biết còn gì):
 - `~/.claude/agents/{code-finder,architect,implementer,reviewer}.md` → chuyển vào backup.
 - Hook `subagent-model.mjs` / `main-model.mjs` / `model-context.mjs` trong `~/.claude/settings.json` → gỡ khỏi khối
   `hooks` (giữ hook khác); thư mục `~/.claude/hooks/` chỉ chứa 3 script đó → chuyển vào backup.
 - `~/.claude/CLAUDE.md` có bản luật chung (mục "Phân tầng model", "Tự chọn model"…) → chuyển bản cũ vào backup và
-  chỉ giữ lại phần riêng của người dùng (nếu có) cùng một dòng: "Luật chia model do plugin nura-setup-ide nạp."
+  chỉ giữ lại phần riêng của người dùng (nếu có) cùng một dòng: "Luật chia model do plugin token-rules nạp."
   Hỏi trước: người dùng có thể muốn giữ bản riêng để đè luật của plugin.
 - Không đổi `model` trong settings.json nếu người dùng không yêu cầu.
 
@@ -84,11 +84,11 @@ Công cụ khác: làm theo `$SRC/SETUP-PROMPTS.md` mục 3 cho các công cụ 
 
 ## C. Kiểm tra (`check`)
 
-1. Chạy `/nura-setup-ide:doctor` (hoặc `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --cwd "<cwd>"`).
+1. Chạy `/token-rules:doctor` (hoặc `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --cwd "<cwd>"`).
 2. Session dùng để cài/cập nhật plugin chưa nạp hook mới: nhắc mở session mới, gửi 1 câu, chạy doctor lại.
-3. Ở session mới, kiểm tra hành vi: liệt kê luật + subagent kèm model/effort; giao `nura-setup-ide:code-finder`
+3. Ở session mới, kiểm tra hành vi: liệt kê luật + subagent kèm model/effort; giao `token-rules:code-finder`
    "tìm file cấu hình build của dự án", dòng cuối ghi model ID. Đúng khi có dòng `→ [... · model · effort]`,
-   code-finder chạy tầng rẻ, `↳ nura-setup-ide:code-finder · …` và `↳ phiên chính · …` mỗi dòng đúng 1 lần.
+   code-finder chạy tầng rẻ, `↳ token-rules:code-finder · …` và `↳ phiên chính · …` mỗi dòng đúng 1 lần.
 
 ## Báo cáo
 

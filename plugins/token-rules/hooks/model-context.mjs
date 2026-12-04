@@ -7,7 +7,7 @@
 // Reminder only.
 // Never blocks the prompt; on any problem it adds nothing and exits 0.
 import { readFileSync } from 'node:fs';
-import { loadConfig, loadRouting, modelFamily, classifyDetail, excludedBy, routeFor } from './lib/config.mjs';
+import { loadConfig, loadRouting, modelFamily, classifyDetail, excludedBy, routeFor } from '../lib/routing.mjs';
 
 const TIER_LABEL = { cheap: 'rẻ', mid: 'vừa' };
 const TIER_AGENT = { cheap: 'code-finder', mid: 'implementer' };
@@ -24,14 +24,14 @@ function tierHint(input, model) {
   const cfg = loadConfig(input.cwd);
   if (routing.expensiveMainModels.includes(family) && (tier === 'cheap' || tier === 'mid')) {
     const agent = TIER_AGENT[tier];
-    return `Gợi ý tầng: việc này thuộc tầng ${TIER_LABEL[tier]} (khớp: "${keyword}") → giao \`nura-setup-ide:${agent}\` (${label(routeFor(agent, input.prompt, cfg, routing))}), đừng tự làm bằng ${model}.`;
+    return `Gợi ý tầng: việc này thuộc tầng ${TIER_LABEL[tier]} (khớp: "${keyword}") → giao \`token-rules:${agent}\` (${label(routeFor(agent, input.prompt, cfg, routing))}), đừng tự làm bằng ${model}.`;
   }
   if ((family === 'sonnet' || family === 'haiku') && tier === 'strong') {
     const a = routeFor('architect', input.prompt, cfg, routing);
     const r = routeFor('reviewer', input.prompt, cfg, routing);
     const who = label(a) === label(r)
-      ? `\`nura-setup-ide:architect\`/\`reviewer\` (${label(a)})`
-      : `\`nura-setup-ide:architect\` (${label(a)}) / \`reviewer\` (${label(r)})`;
+      ? `\`token-rules:architect\`/\`reviewer\` (${label(a)})`
+      : `\`token-rules:architect\` (${label(a)}) / \`reviewer\` (${label(r)})`;
     return `Gợi ý tầng: việc thuộc tầng mạnh (khớp: "${keyword}") → giao ${who} hoặc đổi model phiên chính trong app.`;
   }
   return null;
@@ -57,7 +57,7 @@ function effortHint(input) {
     const r = routeFor(agent, input.prompt, cfg, routing);
     const d = routeFor(agent, '', cfg, routing);
     if (!r || !d || (r.model === d.model && r.effort === d.effort)) continue;
-    return `Gợi ý effort: nếu giao \`nura-setup-ide:${agent}\` thì dùng ${label(r)} (việc ${weight(r) < weight(d) ? 'vặt' : 'khó'}; ${r.reason}).`;
+    return `Gợi ý effort: nếu giao \`token-rules:${agent}\` thì dùng ${label(r)} (việc ${weight(r) < weight(d) ? 'vặt' : 'khó'}; ${r.reason}).`;
   }
   return null;
 }
