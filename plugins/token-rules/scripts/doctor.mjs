@@ -65,7 +65,10 @@ else add('OK', 'bản cũ', 'không thấy plugin hay skill cũ trùng');
 // 5. duplicate hook registrations in settings files
 const settingsFiles = [userSettingsPath, join(CLAUDE, 'settings.local.json'),
   join(CWD, '.claude', 'settings.json'), join(CWD, '.claude', 'settings.local.json')];
-const dupHooks = [...new Set(settingsFiles)].filter((p) => HOOK_SCRIPTS.test(readText(p) ?? ''));
+// Hai bản chép tay này đăng ký ở settings.json cấp user thì hook của plugin tự im (token-guard, subagent-model): không trùng.
+const SILENCED = /\.claude[\\/]+hooks[\\/]+token-guard\.mjs|hooks[\\/]+subagent-model\.mjs/g;
+const registered = (p) => (p === userSettingsPath ? (readText(p) ?? '').replace(SILENCED, '') : readText(p) ?? '');
+const dupHooks = [...new Set(settingsFiles)].filter((p) => HOOK_SCRIPTS.test(registered(p)));
 if (dupHooks.length) add('WARN', 'hook trùng', `đăng ký thêm trong ${dupHooks.map(short).join(', ')}`,
   'gỡ các hook đó khỏi file settings: plugin chỉ tự im với token-guard và subagent-model đăng ký ở settings.json cấp user, hook khác chạy 2 lần');
 else add('OK', 'hook trùng', 'không có hook nào đăng ký lại trong settings');

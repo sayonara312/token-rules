@@ -1,6 +1,6 @@
 {
   "name": "token-rules",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "R1 một session một kết quả, R2 model rẻ để làm: nạp luật đầu session, skill chọn model",
   "skills": "./skills/",
   "hooks": "./hooks/cursor-hooks.json"

@@ -124,6 +124,20 @@ test('doctor: báo trùng với từng bản cũ và đưa lệnh gỡ', () => {
   assert.match(out, /rules=tắt guard=tắt/);
 });
 
+test('doctor: hook cũ mà plugin đã tự im (cấp user) không bị báo trùng, hook khác vẫn báo', () => {
+  const m = machine();
+  const reg = (...names) => ({ hooks: { SubagentStop: names.map((n) => ({ hooks: [{ type: 'command', command: `node "C:/Users/x/.claude/hooks/${n}.mjs"` }] })) } });
+  const settings = path.join(m.claude, 'settings.json');
+  write(settings, reg('subagent-model', 'token-guard'));
+  assert.match(doctor(m), /OK +hook trùng/);
+  write(settings, reg('subagent-model', 'main-model'));
+  assert.match(doctor(m), /WARN +hook trùng/);
+  // Plugin chỉ tự im với settings.json cấp user: đăng ký ở file khác vẫn chạy 2 lần.
+  write(settings, {});
+  write(path.join(m.claude, 'settings.local.json'), reg('subagent-model'));
+  assert.match(doctor(m), /WARN +hook trùng/);
+});
+
 test('doctor: userConfig trong settings.json và file dự án tên cũ được tính', () => {
   const m = machine();
   write(path.join(m.claude, 'settings.json'), { pluginConfigs: { 'token-rules@token-rules': { options: { routing: 'on', model_mid: 'opus' } } } });
@@ -161,10 +175,10 @@ test('doctor: tên thư mục transcript thay mọi ký tự không phải chữ
 
 // ---------- manifest và tài liệu ----------
 
-test('manifest của mọi công cụ: 2.0.0, đường dẫn skills và hooks có thật', () => {
+test('manifest của mọi công cụ: 2.0.1, đường dẫn skills và hooks có thật', () => {
   for (const dir of ['.claude-plugin', '.cursor-plugin', '.antigravity-plugin']) {
     const manifest = json(root, dir, 'plugin.json');
-    assert.equal(manifest.version, '2.0.0', dir);
+    assert.equal(manifest.version, '2.0.1', dir);
     for (const key of ['skills', 'hooks']) if (manifest[key]) assert.ok(fs.existsSync(path.join(root, manifest[key])), `${dir} ${manifest[key]}`);
   }
   for (const { source, name } of json(repo, '.claude-plugin', 'marketplace.json').plugins) {
