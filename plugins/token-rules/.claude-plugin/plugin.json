@@ -1,7 +1,7 @@
 {
   "name": "token-rules",
   "displayName": "Token rules",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "R1 một session một kết quả, R2 model rẻ để làm, model mạnh để nghĩ: nạp luật đầu session, nhắc khi session đắt, skill chọn model; tuỳ chọn chia việc cho subagent và hiện model, effort thật",
   "author": {
     "name": "Trọng Phan"

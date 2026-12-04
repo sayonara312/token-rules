@@ -508,5 +508,5 @@ test('hooks.json: có PostToolUse đúng matcher, giữ hook cũ', () => {
   for (const ev of ['SessionStart', 'SubagentStop', 'Stop', 'UserPromptSubmit', 'PostToolUse']) assert.ok(h[ev], ev);
   assert.equal(h.PostToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Read|Agent|Task');
   assert.match(h.PostToolUse[0].hooks[0].command, /tool-counter\.mjs/);
-  assert.equal(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version, '2.0.0');
+  assert.equal(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version, '2.0.1');
 });
