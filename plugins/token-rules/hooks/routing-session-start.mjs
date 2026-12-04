@@ -12,6 +12,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { loadConfig, loadRouting, routeFor, detectApp } from '../lib/routing.mjs';
+import { loadSettings } from '../lib/config.mjs';
+import { toolOf } from '../lib/tools.mjs';
 
 const ROOT = process.env.CLAUDE_PLUGIN_ROOT || join(import.meta.dirname, '..');
 const MARKER = /^## Tự chọn model/m;
@@ -67,6 +69,9 @@ function ownRulesFile(cwd) {
 
 function main(raw) {
   const input = raw.trim() ? JSON.parse(raw) : {};
+  if (toolOf(input) !== 'claude') return {};
+  const settings = loadSettings(input.cwd || process.cwd());
+  if (!(settings.routing || settings.showModel || settings.nudge)) return {};
   const cwd = input.cwd || process.cwd();
   const version = JSON.parse(read(join(ROOT, '.claude-plugin', 'plugin.json'))).version;
   const config = loadConfig(cwd);
@@ -98,7 +103,7 @@ function main(raw) {
   if (context.length > LIMIT) context = withBlock(null);
   let note = '';
   if (context.length > LIMIT) { context = context.slice(0, LIMIT); note = ' · ⚠ luật bị cắt (quá 10k ký tự)'; }
-  if (config.error) note += ' · ⚠ .claude/nura-setup-ide.json hỏng JSON (bỏ qua)';
+  if (config.error) note += ' · ⚠ file cấu hình hỏng JSON (bỏ qua)';
   if (config.warning) note += ` · ⚠ ${config.warning}`;
 
   const rulesFrom = !own ? 'luật: plugin'
@@ -106,7 +111,7 @@ function main(raw) {
     : 'luật: ~/.claude/CLAUDE.md';
   const status = `token-rules ${version} · node ${process.version} · ${rulesFrom} · app: ${app} · profile: ${config.profile} (${config.sources.profile}) · rẻ=${models.cheap} vừa=${models.mid} mạnh=${models.strong}${note}`;
 
-  if (input.source === 'resume') return { systemMessage: status };
+  if (input.source === 'resume' || !settings.routing) return { systemMessage: status };
   return {
     systemMessage: status,
     hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context },

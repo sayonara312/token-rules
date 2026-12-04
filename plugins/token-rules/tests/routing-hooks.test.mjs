@@ -25,9 +25,12 @@ const tmp = () => mkdtempSync(join(tmpdir(), 'routing-test-'));
 function baseEnv(extra = {}) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) {
-    if (k.startsWith('CLAUDE_PLUGIN_OPTION_') || k === 'CLAUDE_CODE_ENTRYPOINT' || k === 'CLAUDE_CODE_REMOTE') delete env[k];
+    if (k.startsWith('CLAUDE_PLUGIN_OPTION_') || k.startsWith('TOKEN_RULES_') || k === 'CLAUDE_CODE_ENTRYPOINT' || k === 'CLAUDE_CODE_REMOTE' || k === 'PLUGIN_ROOT') delete env[k];
   }
-  return { ...env, CLAUDE_PLUGIN_ROOT: PLUGIN, ...extra };
+  const home = tmp();
+  // routing, showModel, nudge mặc định tắt: các test này kiểm tra hành vi khi đã bật.
+  const on = { TOKEN_RULES_ROUTING: '1', TOKEN_RULES_SHOW_MODEL: '1', TOKEN_RULES_NUDGE: '1' };
+  return { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: home, ...on, CLAUDE_PLUGIN_ROOT: PLUGIN, ...extra };
 }
 
 function runHook(file, input, env) {

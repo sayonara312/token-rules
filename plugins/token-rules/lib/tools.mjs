@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { thresholds, k } from './config.mjs';
+import { thresholds, loadSettings, k } from './config.mjs';
 import { MODELS, familyOf, defaultFamily, r2Pattern, switchCommand } from './models.mjs';
 
 const nameFor = (tool, tier) => defaultFamily(tool, tier)?.name ?? `model bậc ${MODELS.tierNames[tier]}`;
@@ -46,6 +46,12 @@ export const isCodex = (input, env = process.env) =>
 
 export const isCursor = (input) => input.cursor_version != null;
 
+export const toolOf = (input, env = process.env) => (isCursor(input) ? 'cursor' : isCodex(input, env) ? 'codex' : 'claude');
+
+// Hook chỉ dành cho Claude Code: im trong Codex (dùng chung hooks/hooks.json), Cursor, hoặc khi khoá đang tắt.
+export const claudeFeature = (input, key, env = process.env) =>
+  toolOf(input, env) === 'claude' && loadSettings(input.cwd, env)[key];
+
 const RULE_MARK = 'R1. Một session, một kết quả';
 
 function ruleFiles(tool, env) {
@@ -65,10 +71,9 @@ function ruleFiles(tool, env) {
 }
 
 // Nội dung luật cần nạp, hoặc null nếu người dùng đã có bản riêng.
-export function rulesText(tool, env = process.env) {
+export function rulesText(tool, env = process.env, T = thresholds(env)) {
   const has = (f) => { try { return fs.readFileSync(f, 'utf8').includes(RULE_MARK); } catch { return false; } };
   if (ruleFiles(tool, env).some(has)) return null;
-  const T = thresholds(env);
   const claude = tool === 'claude';
   const values = {
     BUDGET: `$${T.budget}`,

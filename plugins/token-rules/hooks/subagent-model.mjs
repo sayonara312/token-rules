@@ -2,10 +2,16 @@
 // Reads the subagent's own transcript (agent_transcript_path) — what really answered,
 // not what the config says — and prints one line to the user via systemMessage.
 // Display only: it never blocks the subagent; on any problem it says so and exits 0.
+// Prints {} unless "showModel" is on, outside Claude Code, or when settings.json already registers a copy of this hook.
 import { readFileSync } from 'node:fs';
+import { settingsRegisters } from '../lib/config.mjs';
+import { claudeFeature } from '../lib/tools.mjs';
+
+const USER_HOOK = /hooks[\\/]+subagent-model\.mjs/;
 
 function main(raw) {
   const input = JSON.parse(raw);
+  if (!claudeFeature(input, 'showModel') || settingsRegisters(USER_HOOK)) return null;
   const file = input.agent_transcript_path;
   const name = input.agent_type || 'subagent';
   if (!file) return `${name}: không có agent_transcript_path`;
@@ -32,5 +38,5 @@ process.stdin.on('data', (c) => { raw += c; });
 process.stdin.on('end', () => {
   let text;
   try { text = main(raw); } catch (err) { text = `subagent-model hook: ${err.message}`; }
-  process.stdout.write(JSON.stringify({ systemMessage: text }));
+  process.stdout.write(text ? JSON.stringify({ systemMessage: text }) : '{}');
 });

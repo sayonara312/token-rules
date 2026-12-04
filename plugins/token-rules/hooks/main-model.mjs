@@ -5,6 +5,7 @@
 // self-work threshold without delegating, appends a warning. Display only: never blocks; on any problem it says so and exits 0.
 import { readFileSync } from 'node:fs';
 import { loadConfig, loadRouting, modelFamily, lastMainModel, readTurnState, overThreshold } from '../lib/routing.mjs';
+import { claudeFeature } from '../lib/tools.mjs';
 
 function isRealUserMessage(entry) {
   if (entry.type !== 'user' || entry.isMeta) return false;
@@ -15,7 +16,7 @@ function isRealUserMessage(entry) {
 
 function main(raw) {
   const input = JSON.parse(raw);
-  if (input.stop_hook_active) return null;
+  if (input.stop_hook_active || !claudeFeature(input, 'showModel')) return null;
   const file = input.transcript_path;
   if (!file) return 'main-model hook: không có transcript_path';
 
