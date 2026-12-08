@@ -3,7 +3,7 @@
 [English](README.md) · **Tiếng Việt**
 
 Hai quy tắc, kèm hook, skill và script, để đỡ hao token khi làm việc với AI agent (Claude Code, Codex, Cursor,
-Antigravity). Mỗi công cụ được hỗ trợ tới đâu và đã thử những gì: xem [Công cụ nào dùng được gì](#công-cụ-nào-dùng-được-gì).
+Antigravity). Mỗi công cụ được hỗ trợ tới đâu: xem [Công cụ nào dùng được gì](#công-cụ-nào-dùng-được-gì).
 
 - **R1. Một session, một kết quả.** Session càng dài, mỗi lượt càng đắt vì phải gửi lại toàn bộ hội thoại.
 - **R2. Model rẻ để làm, model mạnh chỉ để nghĩ.**
@@ -14,120 +14,42 @@ Tiếng Anh nay là ngôn ngữ mặc định. Người dùng tiếng Việt đ�
 hoặc biến `TOKEN_RULES_LANG=vi`. `migrate --from nura` ghi sẵn khoá này; không bước nâng cấp nào khác làm việc đó, nên
 người dùng token-rules 2.0.x sẽ nhận tiếng Anh nếu không tự đặt.
 
+Cập nhật trên Claude Code: `claude plugin marketplace update token-rules` rồi `claude plugin update token-rules@token-rules`.
+
 ## Nguyên tắc
 
-token-rules by Nura tự đặt vài quy tắc cho mình. Tính năng nào cũng phải theo.
-
-1. **Một session, một kết quả (R1).** Session dài thì lượt nào cũng gửi lại cả hội thoại, nên plugin nhắc bạn làm xong
-   một kết quả rồi mở session mới kèm bàn giao.
+1. **Một session, một kết quả (R1):** plugin nhắc bạn làm xong một kết quả rồi mở session mới kèm bàn giao.
 2. **Model bậc Chuẩn để làm, model bậc Sâu để nghĩ (R2).**
-3. **Nhắc, không chặn.** Hook thêm một lời nhắc ngắn. Hook không từ chối lệnh gọi công cụ, không viết lại lệnh, không
-   duyệt gì thay bạn.
-4. **Chạy trên máy bạn.** Không gọi mạng, không telemetry. Xem [SECURITY.vi.md](SECURITY.vi.md).
-5. **Tự đo trước khi tin.** Không hứa phần trăm tiết kiệm. Có script đo trên session của chính bạn
-   ([Tự đo trước khi tin](#tự-đo-trước-khi-tin)).
-6. **Luật ngắn.** Chữ nạp vào mỗi session tốn token ở mỗi session, nên giữ cho nhỏ. Với thiết lập mặc định, phần chữ
-   token-rules nạp khoảng 1.700 ký tự tiếng Anh (mô tả 534, chữ đầu session 1.168), đo ngày 2026-12-04.
-7. **Một bộ luật cho mọi công cụ.** Cùng một file nguồn R1/R2 dùng cho Claude Code, Codex, Cursor và Antigravity. Mỗi
-   công cụ hỗ trợ tới đâu thì khác nhau ([bảng](#công-cụ-nào-dùng-được-gì)).
-
-## token-rules khác ở đâu
-
-Tính đến 2026-12-04, chúng tôi chưa thấy hai điểm này ở nơi khác. Đây là những gì đã tìm thấy, không phải chứng minh rằng
-không có.
-
-- **Sáu phần trong một plugin:** nạp luật đầu session, nhắc ngân sách và context trong session, subagent theo bậc, hiện
-  model và effort thật, báo cáo chi phí từ log trên máy, và cài đặt cho công cụ khác. Dự án gần nhất tìm thấy,
-  [ECC](https://github.com/affaan-m/ECC), có năm phần còn lại: hook đầu session
-  ([hooks.json](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/hooks/hooks.json#L137)), cảnh báo chi phí và context
-  ([token-optimization.md](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/docs/token-optimization.md#L37)), đặt model cho subagent
-  ([dòng 36](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/docs/token-optimization.md#L36)), báo cáo chi phí trên máy ([cost-report.md](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/commands/cost-report.md))
-  và cài đặt cho công cụ khác ([hướng dẫn Antigravity](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/docs/ANTIGRAVITY-GUIDE.md)). Thanh trạng thái tuỳ chọn của
-  ECC hiện model phiên chính ([statusline.json](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/examples/statusline.json#L9)), nhưng ECC không có hook khi subagent
-  dừng nên không hiện model subagent thật sự chạy. Kiểm ở commit `4adeee6` ngày 2026-12-04.
-- **Claude Code, Codex và Antigravity, công cụ nào cũng có lời nhắc trong session và báo cáo chi phí.**
-
-Mức đã thử: trên 2.x, chưa session thật nào ở công cụ nào kiểm việc nạp luật đầu session, lời nhắc, subagent hay hiện
-model. Subagent và hiện model dành cho Claude Code. Các script chi phí đã đọc log trên máy ngày 2026-12-04 (chú thích ⁶
-dưới bảng).
-
-Vài lựa chọn thiết kế so với dự án khác. Link kiểm ngày 2026-12-04.
-
-| token-rules | Dự án khác |
-|---|---|
-| Không truy cập mạng, không telemetry | app desktop, menu bar và tray của codeburn bật telemetry mặc định (CLI của nó không gửi gì) ([README](https://github.com/getagentseal/codeburn/blob/88054de3c1aefd6b46c6e83cb4f50becee3db5c1/README.md#L508)); CLI của caveman mặc định gửi thống kê sử dụng ([README](https://github.com/JuliusBrussee/caveman/blob/41d4d9afb04a62a4ced3285326998b44895493b1/README.md#L364)) |
-| Nhắc, không chặn | claude-code-budget từ chối subagent không ghi model, trừ các vai trong danh sách cho phép ([require_model.py](https://github.com/Vgccorner/claude-code-budget/blob/71c98709bd82963000a3ba18bf848508e507216d/hooks/require_model.py#L40)); token-saver-kit chặn đọc file lớn ([block-big-reads.sh](https://github.com/brianweerasinghe/token-saver-kit/blob/5e3fa539c4f331ad74eaae0b84193312d6b8b561/claude-code/hooks/block-big-reads.sh#L23)); model-citizen từ chối lệnh sleep chạy foreground quá 300 giây ([steer-polling.py](https://github.com/JakeSelby/model-citizen/blob/53831eb6c83e93bd0ab4db274bf82cb3e07d5294/policy/hooks/steer-polling.py#L43)) |
-| Không duyệt lệnh thay bạn | token-saver-kit viết lại lệnh test và tự duyệt ([filter-test-output.sh](https://github.com/brianweerasinghe/token-saver-kit/blob/5e3fa539c4f331ad74eaae0b84193312d6b8b561/claude-code/hooks/filter-test-output.sh#L18)) |
-| Không nêu phần trăm tiết kiệm khi chưa đo | SuperClaude ghi "30-50%", gắn với các MCP server tuỳ chọn ([README](https://github.com/SuperClaude-Org/SuperClaude_Framework/blob/ad307ed7640ea8a70a973a97343a766afe711154/README.md#L170)); ECC ghi "~60%" và "~80%" ([token-optimization.md](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/docs/token-optimization.md#L34), [dòng 36](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/docs/token-optimization.md#L36)). [caveman](https://github.com/JuliusBrussee/caveman) công bố benchmark của họ |
-
-Chặn, tự duyệt và telemetry là những lựa chọn thiết kế chính đáng của các dự án đó. token-rules chọn khác.
-
-## Tính năng có sẵn và lựa chọn khác
-
-**Hãy dùng tính năng có sẵn trước.** Theo tài liệu của từng công cụ, ngày 2026-12-04:
-
-- **Claude Code:** `/usage` (`/cost` là tên khác), `/context`, `/compact` và tự compact, trường `model` cho từng subagent
-  ([costs](https://code.claude.com/docs/en/costs), [commands](https://code.claude.com/docs/en/commands),
-  [sub-agents](https://code.claude.com/docs/en/sub-agents)).
-- **Codex:** `/status`, `/usage`, `/compact`, model của subagent đặt trong file agent TOML
-  ([commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli),
-  [subagents](https://learn.chatgpt.com/codex/agent-configuration/subagents)).
-- **Cursor:** trường `model` cho từng subagent trong `.cursor/agents/`
-  ([subagents](https://cursor.com/docs/subagents), hôm nay link này chuyển sang tên miền tài liệu khác).
-- **Antigravity:** `/usage` (hạn mức model), `/context`, `/compact`, `model` trong `.agents/agents/`
-  ([CLI reference](https://antigravity.google/docs/cli/reference), [subagents](https://antigravity.google/docs/subagents/)).
-
-**Lựa chọn miễn phí đáng xem** (đều MIT):
-
-- [ECC](https://github.com/affaan-m/ECC): bộ sưu tập lớn gồm agent, skill, hook và luật.
-- [model-citizen](https://github.com/JakeSelby/model-citizen): hook chính sách cho Claude Code và Codex, hướng agent và có thể chặn; không chạy thẳng trên Windows.
-- [codeburn](https://github.com/getagentseal/codeburn): theo dõi chi phí; hook guard phải tự bật, cảnh báo và có thể dừng khi chạm mức.
-- [claude-for-poor-folks](https://github.com/thanhpt1110/claude-for-poor-folks): mặc định không nạp chữ nào; hook ngân sách tính cả chi phí subagent, cảnh báo mà không chặn.
-
-Chọn cái hợp cách bạn làm việc. Muốn luật có chặn thì xem model-citizen hoặc
-[token-saver-kit](https://github.com/brianweerasinghe/token-saver-kit). Muốn dấu chân nhỏ nhất thì claude-for-poor-folks
-mặc định nạp ít hơn.
+3. **Nhắc, không chặn:** hook chỉ thêm lời nhắc ngắn, không từ chối, viết lại hay duyệt lệnh thay bạn.
+4. **Chạy trên máy bạn:** không gọi mạng, không telemetry ([SECURITY.vi.md](SECURITY.vi.md)).
+5. **Tự đo trước khi tin:** không hứa phần trăm tiết kiệm, bạn [đo trên session của chính mình](#tự-đo-trước-khi-tin).
+6. **Luật ngắn:** với thiết lập mặc định, phần chữ token-rules nạp mỗi session khoảng 1.700 ký tự tiếng Anh.
+7. **Một bộ luật cho mọi công cụ:** cùng một file nguồn R1/R2, mức hỗ trợ [khác nhau theo công cụ](#công-cụ-nào-dùng-được-gì).
 
 ## Công cụ nào dùng được gì
 
-"có" nghĩa là đã kiểm trên 2.x trên máy thật, ngày ghi ở chú thích. "chưa thử" nghĩa là tính năng được viết cho công cụ đó
-nhưng chưa kiểm theo cách đó. "không" nghĩa là không có tính năng này.
+"Đã kiểm" là đã chạy trên 2.x trên máy thật, "Chưa kiểm" là có viết cho công cụ đó nhưng chưa chạy như vậy, "Không" là không có tính năng. Chi tiết: [docs/TESTING.vi.md](docs/TESTING.vi.md).
 
 | | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
-| Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | chưa thử (⁰) | chưa thử (⁰) | chưa thử (⁰) | chưa thử (⁰) |
-| Hook tự nạp luật đầu session | có (⁷) | chưa thử (¹) | chưa thử, thử nghiệm (²) | chưa thử (³) |
-| Hook tự nhắc khi session đắt | có (⁷) | chưa thử (¹) | không | chưa thử (³) |
-| Chia việc cho 4 subagent, hiện model và effort thật, nhắc tự làm (mặc định tắt) | chưa thử (⁰) | không | không | không |
-| Đo token từ log trên máy | chưa thử (⁶) | có (⁶) | không | có (⁴ ⁶) |
-| Quy ra tiền | chưa thử (⁶) | có, model có giá công khai (⁶) | không | có, model có giá công khai (⁵ ⁶) |
+| Skill `model-selection-rule`: R1/R2, chọn model, quản lý session | Chưa kiểm | Chưa kiểm | Chưa kiểm | Chưa kiểm |
+| Hook tự nạp luật đầu session | Đã kiểm | Chưa kiểm | Chưa kiểm | Chưa kiểm |
+| Hook tự nhắc khi session đắt | Đã kiểm | Chưa kiểm | Không | Chưa kiểm |
+| Chia việc cho 4 subagent, hiện model và effort thật, nhắc tự làm (mặc định tắt) | Chưa kiểm | Không | Không | Không |
+| Đo token từ log trên máy | Chưa kiểm | Đã kiểm | Không | Đã kiểm |
+| Quy ra tiền | Chưa kiểm | Đã kiểm | Không | Đã kiểm |
 
-0. Chưa session thật nào trên 2.x kiểm các mục này. Bản 2.0.0 gộp ba plugin cũ thành một và viết lại hook đầu session.
-   Hook được kiểm bằng test (chạy hook thật trong tiến trình con). Chú thích 1 và 3 là những gì đã thấy ở bản 1.x.
-1. Thấy ở bản 1.x, chưa kiểm trên 2.x: cả hai hook (đầu session, trước prompt) trong session thật trên Windows, Codex CLI
-   0.167 alpha (với model giả chạy trên máy, bỏ qua bước trust bằng cờ chỉ dùng để thử). Chưa thử: app Codex, duyệt hook
-   qua `/hooks`, và lời nhắc R2 của Codex.
-2. Viết theo tài liệu, chưa chạy thử trong Cursor.
-3. Thấy ở bản 1.x, chưa kiểm trên 2.x, trong session thật trên Windows. CLI 1.5.23: nạp luật, nhắc R1 (context và tiền) và
-   R2, không nạp khi `~/.gemini/GEMINI.md` đã có luật, không nạp lại khi mở tiếp hội thoại. App: nạp luật, nhắc R1 và R2.
-   IDE: nạp luật; hook trước mỗi lượt gọi chạy và đọc được context, tiền. Lời nhắc trong IDE chưa được xác nhận vì hội
-   thoại thử ở đó không chạm mốc nào. Việc không nạp trùng luật đã thấy ở CLI, chưa thấy ở app và IDE.
-4. Đọc database hội thoại `~/.gemini/<app>/conversations/<id>.db`. IDE bản mới chạy agent qua `agy` và lưu chung chỗ
-   với app (`antigravity`); hội thoại của bản IDE trước đó nằm ở `antigravity-ide`, transcript không ghi token nhưng
-   database có. Cần Node 22.13 trở lên. Hội thoại đời cũ (file `.pb` mã hoá, log `overview.txt`) không ghi token ở chỗ đọc được.
-5. Giá API công khai của Google và Anthropic. Không tính tiền: lượt mang tên gộp của chế độ ghép planner với executor, lượt mà database
-   không ghi tên hiển thị của model, và lượt chỉ còn trong transcript. Không bảng giá nào nêu các tên đó.
-6. Chạy ngày 2026-12-04, Windows 11, Node v22.21.1, trên một máy. `usage.mjs --tool codex --days 14` và
-   `usage.mjs --tool antigravity` đọc dữ liệu trên máy và in số token, số tiền theo model (lần chạy Antigravity không tách
-   app, CLI và IDE). Với Claude Code, `audit.mjs --days 7` đọc log trên máy và in chi phí, số session, số lượt gọi nhưng
-   không in tổng token, nên các ô đó vẫn ghi "chưa thử".
-7. Chạy ngày 2026-12-04, Windows 11, Claude Code CLI 2.1.334, token-rules 2.1.0, chạy `claude -p` không giao diện
-   với thư mục cấu hình tạm và model thật. Đầu session: hook nạp luật, bằng tiếng Việt khi đặt
-   `"language": "vi"`, kể cả sau khi cập nhật từ 2.0.1. Lời nhắc: nghỉ 7 phút với context 73K (cache 5 phút) thì có một
-   dòng cache nguội cho người dùng, không vào context và không nhắc lại ở prompt sau. Lời nhắc context (R1) hiện cùng ngày
-   trong một session thật của Claude desktop app chạy 2.0.1. Chưa kiểm: lời nhắc tiền trên 2.1.0, session CLI tương tác
-   và cache 1 giờ.
+Giới hạn:
 
+- Hook cần Node 20.11 trở lên; đo Antigravity cần Node 22.13; đọc log Codex nén (`.zst`) cần Node 22.15.
+- Chia việc cho subagent và hiện model thật chỉ có trên Claude Code.
+- Hook trên Cursor đang thử nghiệm.
+- Trên Claude Code, chưa kiểm lời nhắc tiền, session CLI tương tác và cache 1 giờ.
+- Tiền chỉ tính cho model có giá công khai.
+- Antigravity không tính tiền cho lượt mang tên gộp của chế độ ghép planner với executor, lượt không có tên hiển thị của model và lượt chỉ còn trong transcript.
+- Hội thoại Antigravity đời cũ (file `.pb` mã hoá, log `overview.txt`) không có số token đọc được.
+- Codex bỏ qua hook chưa được trust ([Hook cho Codex](#hook-cho-codex)).
+- Đừng cài trùng: xem [Chuyển từ bản cũ](#chuyển-từ-bản-cũ) và [Cursor](#cursor).
 
 ## Plugin
 
@@ -182,8 +104,8 @@ lệnh gỡ. Kiểm tra bằng `/token-rules:doctor`.
 `doctor` và `setup-ide` được gọi bằng lệnh (`/token-rules:doctor`, `/token-rules:setup-ide`). Trong Claude Code, hai skill
 này không còn tự chạy từ một câu nói thường.
 
-Codex: cập nhật plugin rồi mở `/hooks` kiểm tra và trust lại hook (chưa thử; xem [Hook cho Codex](#hook-cho-codex)). Antigravity: `git pull` trong bản clone rồi chạy lại
-`agy plugin install ./token-rules/plugins/token-rules` (chưa thử trên 2.x).
+Codex: cập nhật plugin rồi mở `/hooks` kiểm tra và trust lại hook (chưa kiểm; xem [Hook cho Codex](#hook-cho-codex)). Antigravity: `git pull` trong bản clone rồi chạy lại
+`agy plugin install ./token-rules/plugins/token-rules` (chưa kiểm trên 2.x).
 
 ## Cài skill (mọi công cụ)
 
@@ -194,8 +116,8 @@ Codex: cập nhật plugin rồi mở `/hooks` kiểm tra và trust lại hook (
 npx skills add sayonara312/token-rules -g
 ```
 
-CLI sẽ hỏi cài cho công cụ nào. Cập nhật về sau: `npx skills update -g`. Chưa thử lại lệnh này sau khi skill đổi chỗ trong
-repo; danh sách nó hiện có thể gồm cả `setup-ide` và `doctor`, hai skill chỉ chạy được khi cài plugin.
+CLI sẽ hỏi cài cho công cụ nào. Cập nhật về sau: `npx skills update -g` (chưa kiểm). Danh sách có thể gồm cả `setup-ide`
+và `doctor`, hai skill chỉ chạy được khi cài plugin.
 
 Hoặc chép tay cả thư mục `plugins/token-rules/skills/model-selection-rule/` (`SKILL.md` và `references/`) vào thư mục skill
 của công cụ:
@@ -249,13 +171,10 @@ codex plugin add token-rules@token-rules
 ```
 
 Codex bỏ qua hook chưa được duyệt: mở `/hooks` (hoặc Settings > Hooks trong app) và trust các hook của plugin.
-Codex dùng chung file hook với Claude Code; hook chỉ dành cho Claude Code (chia việc, hiện model) trả `{}` trong Codex
-(kiểm bằng test, chưa thử trong Codex thật).
+Hook chỉ dành cho Claude Code (chia việc, hiện model) không làm gì trong Codex (chưa kiểm trong Codex thật).
 Nếu `~/.codex/AGENTS.md` đã có R1/R2 thì plugin không nạp lại.
 
-Sau khi cập nhật, mở `/hooks` kiểm tra lại và trust (chưa thử). So với 1.x, file hook có thêm `SubagentStop`, `Stop`,
-`PostToolUse` và hook `model-context` ở `UserPromptSubmit`; theo tài liệu Codex, hook mới hoặc đã đổi bị bỏ qua cho tới khi
-được duyệt. Các hook thêm đó không làm gì trong Codex, không trust chúng cũng được.
+Sau khi cập nhật, mở `/hooks` kiểm tra lại và trust (chưa kiểm): theo tài liệu Codex, hook mới hoặc đã đổi bị bỏ qua cho tới khi được duyệt.
 
 ## Hook cho Antigravity
 
@@ -264,7 +183,7 @@ git clone https://github.com/sayonara312/token-rules
 agy plugin install ./token-rules/plugins/token-rules
 ```
 
-Cài một lần dùng cho cả app, CLI và IDE (đã thấy ở bản 1.x, chưa thử trên 2.x); thoát hẳn app và IDE rồi mở lại để hook được nạp.
+Cài một lần dùng cho cả app, CLI và IDE (chưa kiểm trên 2.x); thoát hẳn app và IDE rồi mở lại để hook được nạp.
 
 Database ghi sau mỗi lượt, nên hook thấy đến lượt gọi liền trước. Lời nhắc được chèn vào context của model (model nói
 lại cho bạn). Tiền gồm cả hội thoại con (subagent). Khi không đọc được database, hook chỉ nhắc theo context từ transcript.
@@ -276,8 +195,8 @@ Antigravity dùng `hooks.json` ở gốc plugin. Nếu `~/.gemini/GEMINI.md`, `~
 ## Cursor
 
 Chỉ nạp luật đầu session; Cursor không cho hook chèn lời nhắc trước mỗi prompt, và log trên máy không ghi token.
-Chép `plugins/token-rules` vào `~/.cursor/plugins/local/token-rules` (chưa chạy thử). Theo tài liệu Cursor, thư mục
-`agents/` của plugin cũng được tự nhận; 4 subagent đó viết cho Claude Code, chưa thử trong Cursor. Tài liệu Cursor có ghi
+Chép `plugins/token-rules` vào `~/.cursor/plugins/local/token-rules` (chưa kiểm). Theo tài liệu Cursor, thư mục
+`agents/` của plugin cũng được tự nhận; 4 subagent đó viết cho Claude Code, chưa kiểm trong Cursor. Tài liệu Cursor có ghi
 nhận lỗi mất context của `sessionStart` ở tin đầu, nên cách chắc hơn là dán mục "Hai quy tắc cốt lõi" của
 [`SKILL.md`](plugins/token-rules/skills/model-selection-rule/SKILL.md) vào `AGENTS.md` hoặc User Rules.
 Nếu đã cài plugin cho Claude Code, Cursor có thể tự nhập hook đó: đừng cài thêm lần nữa.
@@ -389,18 +308,6 @@ và `chunks/` lặp lại transcript nên không đọc.
 `simulate.mjs` là mô phỏng (giả định số lượt gọi và output giữ nguyên), không phải đo thật.
 Tiền là quy đổi theo giá API, không phải tiền gói thuê bao. Bảng giá nằm trong `models.json`;
 model chưa có trong bảng thì không được tính tiền (hook vẫn nhắc context).
-
-## Phát triển
-
-```bash
-node plugins/token-rules/scripts/build.mjs        # sau khi sửa rules/source.en.md, models.json hoặc config/routing.json
-node --test "plugins/token-rules/tests/*.test.mjs"
-claude plugin validate .
-claude plugin validate ./plugins/token-rules
-```
-
-Phát hành: tăng `version` trong các `plugin.json` của `plugins/token-rules`, commit, push; trên máy dùng:
-`claude plugin marketplace update token-rules` rồi `claude plugin update token-rules@token-rules`.
 
 ## Bảo mật
 
