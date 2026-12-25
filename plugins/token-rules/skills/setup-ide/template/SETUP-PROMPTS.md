@@ -143,7 +143,8 @@ Answer me in my own language: use the language of my other messages, not the lan
      in ~/.codex/config.toml only add [agents] max_threads = 3 if it is missing; do not change my model/effort.
    - Cursor: ~/.cursor/agents/*.md. Cursor has no user-level rule file → write the content for me to paste into
      Settings > Rules > User Rules.
-   - Antigravity: ~/.gemini/AGENTS.md (the template set's .agents/rules/agents.md without the frontmatter);
+   - Antigravity: ~/.gemini/AGENTS.md = the shared rules from step 2 + everything from the "Model per tier in Antigravity"
+     heading to the end of the template set's .agents/rules/agents.md, without the note that points to AGENTS.md;
      subagents in ~/.gemini/config/agents/: code-finder (model: flash), architect +
      reviewer (model: inherit — the pro tier actually resolves to Flash; the rule reminds you to pick a Deep-tier model
      in the picker). For tools, use only names that appear in the docs (view_file, grep_search, run_command); a wrong

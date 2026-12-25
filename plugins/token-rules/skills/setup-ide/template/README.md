@@ -48,7 +48,7 @@ CLAUDE.md                      ← Claude Code: imports @AGENTS.md (the plugin h
 .gemini/settings.json          ← Gemini CLI: reads AGENTS.md as context
 .gemini/agents/*.md            ←   4 subagents (implementer uses the session model)
 
-.agents/rules/agents.md        ← Antigravity: shared rules + models by tier (generated file)
+.agents/rules/agents.md        ← Antigravity: models by tier + Antigravity-only notes (generated file)
 .agents/workflows/*.md         ←   /plan · /implement · /review
 .agents/hooks/model-log.mjs    ←   PostInvocation hook that logs the real modelName (installed at user level, see SETUP-PROMPTS section 3)
 .agents/hooks/strong-model-hint.* ← PreInvocation hook: the request looks like plan/architecture/review but the model is below the Deep tier → remind to switch

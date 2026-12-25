@@ -377,7 +377,7 @@ trigger: always_on
 
 # Quy tắc làm việc cho AI agent
 
-> Rule riêng cho Antigravity. Các mục chung giống AGENTS.md (cùng một nguồn của plugin token-rules), không cần chép tay giữa hai file.
+> Rule riêng cho Antigravity. Các mục chung nằm ở AGENTS.md.
 
 ## Model theo bậc trong Antigravity
 
@@ -390,36 +390,8 @@ trigger: always_on
 
 Kiểm tra ngày {{TIERS_DATE}}: chọn bản mới nhất của họ đó trong model picker. Model chat mặc định: bậc Chuẩn.
 
-## Tự chọn model (định tuyến)
-
-Với mỗi yêu cầu, tự phân loại rồi giao đúng vai. Không hỏi người dùng nên dùng model nào.
-
-{{>tasks}}
-
-{{>brief}}
-{{>unsure}}
-
-## Chạy song song
-
-{{>parallel}}
-
-## Chia session & lane (task lớn)
-
-{{>lanes}}
-
-## Khi model hết quota
-
-{{>quota}}
+> Định tuyến, chạy song song, chia session/lane, xử lý hết quota, báo cáo và tiết kiệm token nằm ở `AGENTS.md` (một nguồn duy nhất). File này chỉ giữ bảng model và lưu ý riêng cho Antigravity.
 - Cần đổi model thì ghi `→ Nên đổi sang [model]: lý do` ở đầu câu trả lời rồi chờ người dùng đổi.
-
-## Báo cáo
-
-{{>report}}
-
-## Lệnh và tiết kiệm token
-
-{{>commands}}
-{{>thrift}}
 
 ## Riêng cho Antigravity
 

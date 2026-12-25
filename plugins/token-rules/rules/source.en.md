@@ -380,7 +380,7 @@ trigger: always_on
 
 # Working rules for AI agents
 
-> Rule file for Antigravity only. The shared sections match AGENTS.md (same source in the token-rules plugin); no hand copying between the two files. Answer the user in the language they write in.
+> Rule file for Antigravity only. The shared rules are in AGENTS.md. Answer the user in the language they write in.
 
 ## Model per tier in Antigravity
 
@@ -393,36 +393,8 @@ trigger: always_on
 
 Checked {{TIERS_DATE}}: pick the newest version of that family in the model picker. Default chat model: Standard tier.
 
-## Automatic model selection (routing)
-
-For every request, classify it yourself and give it to the right role. Do not ask the user which model to use.
-
-{{>tasks}}
-
-{{>brief}}
-{{>unsure}}
-
-## Parallel work
-
-{{>parallel}}
-
-## Sessions and lanes (large tasks)
-
-{{>lanes}}
-
-## When a model's quota runs out
-
-{{>quota}}
+> Routing, parallel work, sessions/lanes, quota fallback, reporting, and token-saving rules live in `AGENTS.md` (single source of truth). This file keeps only Antigravity-specific model mapping and workflow notes.
 - When the model has to change, write `→ Please switch to [model]: reason` at the start of your reply and wait for the user to switch.
-
-## Reporting
-
-{{>report}}
-
-## Commands and token saving
-
-{{>commands}}
-{{>thrift}}
 
 ## Antigravity only
 

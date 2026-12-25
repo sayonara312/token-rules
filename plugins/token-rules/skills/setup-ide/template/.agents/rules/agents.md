@@ -5,7 +5,7 @@ trigger: always_on
 
 # Working rules for AI agents
 
-> Rule file for Antigravity only. The shared sections match AGENTS.md (same source in the token-rules plugin); no hand copying between the two files. Answer the user in the language they write in.
+> Rule file for Antigravity only. The shared rules are in AGENTS.md. Answer the user in the language they write in.
 
 ## Model per tier in Antigravity
 
@@ -18,48 +18,8 @@ trigger: always_on
 
 Checked 2026-12-04: pick the newest version of that family in the model picker. Default chat model: Standard tier.
 
-## Automatic model selection (routing)
-
-For every request, classify it yourself and give it to the right role. Do not ask the user which model to use.
-
-| Task | Role | Tier, effort |
-|---|---|---|
-| Find code, read logs, run tests, triage | code-finder | Light; often wrong → Standard |
-| Plan, architecture, analysis, unclear bug, task > 3 files | architect | Deep |
-| Code + tests from a brief, known bug, docs | implementer | Standard, medium (hard: high); large refactor: Deep |
-| Review, pre-merge, security audit | reviewer | Deep, high; small diff: Standard, medium; audit: xhigh |
-| Short questions, 1–2 line edits | yourself | current |
-| Deep tier is stuck | architect, reviewer | Top; tell the user first |
-
-Large task: code-finder → architect → **wait for user approval** → implementer → reviewer. Agent running for hours: Deep.
-
-- When delegating to a subagent, start your reply with `→ [role · model · effort]: reason` (unknown: `?`); otherwise omit it.
-- Brief: goal · file scope (file:line) · constraints · done condition. Subagents see no history.
-- Unsure: if a mistake shows at once (there are tests), start low and move up; if it shows late (plan, review), start high.
-
-## Parallel work
-
-- Run in parallel only independent work (no shared files, API contract agreed), one worktree per stream, at most ~3.
-
-## Sessions and lanes (large tasks)
-
-- Large task: the lead session only coordinates, by phase and lane; the next lane opens when the previous one passes build/test.
-
-## When a model's quota runs out
-
-- Claude Code: all models share one limit; move down one tier.
-- Codex, Cursor, Antigravity: try another model of the same tier first, then move down a tier.
-- Whole tool exhausted: switch tools and leave a short handoff.
+> Routing, parallel work, sessions/lanes, quota fallback, reporting, and token-saving rules live in `AGENTS.md` (single source of truth). This file keeps only Antigravity-specific model mapping and workflow notes.
 - When the model has to change, write `→ Please switch to [model]: reason` at the start of your reply and wait for the user to switch.
-
-## Reporting
-
-- When done, report: what changed (file:line) · tests and results · what is unfinished.
-
-## Commands and token saving
-
-- Read build/test/lint commands from package.json, pyproject, *.csproj, Makefile…; do not guess.
-- Keep output short, read in sections, do not re-read; do not install rarely used skills/MCP servers.
 
 ## Antigravity only
 
